@@ -2,7 +2,7 @@
   {
     "titulo": "Carta",
     "pagina": 1,
-    "oculta": false,
+    "oculta": true,
     "subtitulo": "",
     "columnas": [],
     "platos": [
@@ -82,7 +82,7 @@
   {
     "titulo": "Alitas",
     "pagina": 2,
-    "oculta": false,
+    "oculta": true,
     "subtitulo": "",
     "columnas": [],
     "platos": [
@@ -116,7 +116,7 @@
   {
     "titulo": "Parrillas",
     "pagina": 2,
-    "oculta": false,
+    "oculta": true,
     "subtitulo": "",
     "columnas": [],
     "platos": [
@@ -139,7 +139,7 @@
   },
   {
     "titulo": "Bebidas",
-    "pagina": 2,
+    "pagina": 3,
     "oculta": false,
     "subtitulo": "",
     "columnas": [
@@ -222,7 +222,7 @@
   {
     "titulo": "Gaseosas",
     "pagina": 3,
-    "oculta": false,
+    "oculta": true,
     "subtitulo": "",
     "columnas": [],
     "platos": [
@@ -235,11 +235,6 @@
         "nombre": "1 litro",
         "descripcion": "",
         "precio": 8
-      },
-      {
-        "nombre": "1.5 litro",
-        "descripcion": "",
-        "precio": 10
       },
       {
         "nombre": "Gordita",
@@ -256,7 +251,7 @@
   {
     "titulo": "Cafés",
     "pagina": 4,
-    "oculta": false,
+    "oculta": true,
     "subtitulo": "",
     "columnas": [],
     "platos": [
@@ -324,27 +319,22 @@
   {
     "titulo": "Menú Criollo",
     "pagina": 1,
-    "oculta": true,
+    "oculta": false,
     "subtitulo": "",
     "columnas": [],
     "platos": [
       {
-        "nombre": "Arroz con pollo",
+        "nombre": "Pollo asado",
         "descripcion": "",
         "precio": 12
       },
       {
-        "nombre": "Pescado frito",
-        "descripcion": "Con lentejita serrana",
-        "precio": 12
-      },
-      {
-        "nombre": "Pollo al sillao",
+        "nombre": "Sudado de pescado",
         "descripcion": "",
         "precio": 12
       },
       {
-        "nombre": "Repollo saltado",
+        "nombre": "Pescado apanado",
         "descripcion": "",
         "precio": 12
       }
@@ -353,10 +343,28 @@
   {
     "titulo": "Menú Ejecutivo",
     "pagina": 1,
-    "oculta": true,
+    "oculta": false,
     "subtitulo": "",
     "columnas": [],
     "platos": [
+      {
+        "nombre": "Gallina guisada",
+        "descripcion": "Arroz + frijol + zarza criolla",
+        "precio": 14
+      },
+      {
+        "nombre": "Cabrito",
+        "descripcion": "Arroz + yuca + frijol + zarza criolla",
+        "precio": 16
+      },
+      {
+        "nombre": "Pollo al cilindro",
+        "descripcion": "Papas fritas + pollo + ensalada",
+        "variantes": [
+          { "etiqueta": "1/4 Pierna", "precio": 16 },
+          { "etiqueta": "1/4 Pecho", "precio": 15 }
+        ]
+      },
       {
         "nombre": "Lomo saltado",
         "descripcion": "Trozos de lomo fino arrebozado con frescas verduras + papas fritas + arroz",
@@ -402,7 +410,7 @@
   {
     "titulo": "Carta",
     "pagina": 2,
-    "oculta": true,
+    "oculta": false,
     "subtitulo": "",
     "columnas": [],
     "platos": [
