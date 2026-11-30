@@ -2,7 +2,7 @@
   {
     "titulo": "Carta",
     "pagina": 1,
-    "oculta": true,
+    "oculta": false,
     "subtitulo": "",
     "columnas": [],
     "platos": [
@@ -82,7 +82,7 @@
   {
     "titulo": "Alitas",
     "pagina": 2,
-    "oculta": true,
+    "oculta": false,
     "subtitulo": "",
     "columnas": [],
     "platos": [
@@ -116,7 +116,7 @@
   {
     "titulo": "Parrillas",
     "pagina": 3,
-    "oculta": true,
+    "oculta": false,
     "subtitulo": "",
     "columnas": [],
     "platos": [
@@ -221,9 +221,9 @@
   },
   {
     "titulo": "Gaseosas",
-    "pagina": 3,
+    "pagina": 4,
     "oculta": false,
-    "subtitulo": "Inca Kola / Coca cola",
+    "subtitulo": "",
     "columnas": [],
     "platos": [
       {
@@ -251,7 +251,7 @@
   {
     "titulo": "Cafés",
     "pagina": 5,
-    "oculta": true,
+    "oculta": false,
     "subtitulo": "",
     "columnas": [],
     "platos": [
@@ -279,7 +279,7 @@
   },
   {
     "titulo": "Adicionales",
-    "pagina": 3,
+    "pagina": 5,
     "oculta": false,
     "subtitulo": "",
     "columnas": [],
@@ -319,7 +319,7 @@
   {
     "titulo": "Menú Criollo",
     "pagina": 1,
-    "oculta": false,
+    "oculta": true,
     "subtitulo": "",
     "columnas": [],
     "platos": [
@@ -348,7 +348,7 @@
   {
     "titulo": "Menú Ejecutivo",
     "pagina": 1,
-    "oculta": false,
+    "oculta": true,
     "subtitulo": "",
     "columnas": [],
     "platos": [
@@ -407,7 +407,7 @@
   {
     "titulo": "Carta",
     "pagina": 2,
-    "oculta": false,
+    "oculta": true,
     "subtitulo": "",
     "columnas": [],
     "platos": [
