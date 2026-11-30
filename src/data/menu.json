@@ -2,7 +2,7 @@
   {
     "titulo": "Carta",
     "pagina": 1,
-    "oculta": true,
+    "oculta": false,
     "subtitulo": "",
     "columnas": [],
     "platos": [
@@ -82,7 +82,7 @@
   {
     "titulo": "Alitas",
     "pagina": 2,
-    "oculta": true,
+    "oculta": false,
     "subtitulo": "",
     "columnas": [],
     "platos": [
@@ -115,8 +115,8 @@
   },
   {
     "titulo": "Parrillas",
-    "pagina": 2,
-    "oculta": true,
+    "pagina": 3,
+    "oculta": false,
     "subtitulo": "",
     "columnas": [],
     "platos": [
@@ -221,8 +221,8 @@
   },
   {
     "titulo": "Gaseosas",
-    "pagina": 3,
-    "oculta": true,
+    "pagina": 4,
+    "oculta": false,
     "subtitulo": "",
     "columnas": [],
     "platos": [
@@ -250,8 +250,8 @@
   },
   {
     "titulo": "Cafés",
-    "pagina": 4,
-    "oculta": true,
+    "pagina": 5,
+    "oculta": false,
     "subtitulo": "",
     "columnas": [],
     "platos": [
@@ -279,7 +279,7 @@
   },
   {
     "titulo": "Adicionales",
-    "pagina": 4,
+    "pagina": 5,
     "oculta": false,
     "subtitulo": "",
     "columnas": [],
@@ -319,7 +319,7 @@
   {
     "titulo": "Menú Criollo",
     "pagina": 1,
-    "oculta": false,
+    "oculta": true,
     "subtitulo": "",
     "columnas": [],
     "platos": [
@@ -343,7 +343,7 @@
   {
     "titulo": "Menú Ejecutivo",
     "pagina": 1,
-    "oculta": false,
+    "oculta": true,
     "subtitulo": "",
     "columnas": [],
     "platos": [
@@ -410,7 +410,7 @@
   {
     "titulo": "Carta",
     "pagina": 2,
-    "oculta": false,
+    "oculta": true,
     "subtitulo": "",
     "columnas": [],
     "platos": [
