@@ -313,6 +313,11 @@
         "nombre": "Huevo frito",
         "descripcion": "",
         "precio": 2
+      },
+      {
+        "nombre": "Sopa extra",
+        "descripcion": "",
+        "precio": 4
       }
     ]
   },
@@ -324,23 +329,23 @@
     "columnas": [],
     "platos": [
       {
-        "nombre": "Pollo guisado",
+        "nombre": "Pavita asada",
+        "descripcion": "Con papas doradas",
+        "precio": 12
+      },
+      {
+        "nombre": "Pollo al sillao",
         "descripcion": "",
         "precio": 12
       },
       {
-        "nombre": "Saltado de vainitas",
-        "descripcion": "",
-        "precio": 12
-      },
-      {
-        "nombre": "Hígado encebollado",
+        "nombre": "Repollo saltado",
         "descripcion": "",
         "precio": 12
       },
       {
         "nombre": "Pescado frito",
-        "descripcion": "Menestra panamito",
+        "descripcion": "Menestra, lentejita serrana",
         "precio": 12
       }
     ]
