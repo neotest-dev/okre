@@ -2,7 +2,7 @@
   {
     "titulo": "Carta",
     "pagina": 1,
-    "oculta": true,
+    "oculta": false,
     "subtitulo": "",
     "columnas": [],
     "platos": [
@@ -81,8 +81,8 @@
   },
   {
     "titulo": "Alitas",
-    "pagina": 2,
-    "oculta": true,
+    "pagina": 1,
+    "oculta": false,
     "subtitulo": "",
     "columnas": [],
     "platos": [
@@ -115,8 +115,8 @@
   },
   {
     "titulo": "Parrillas",
-    "pagina": 3,
-    "oculta": true,
+    "pagina": 2,
+    "oculta": false,
     "subtitulo": "",
     "columnas": [],
     "platos": [
@@ -139,7 +139,7 @@
   },
   {
     "titulo": "Bebidas",
-    "pagina": 3,
+    "pagina": 2,
     "oculta": false,
     "subtitulo": "",
     "columnas": [
@@ -176,7 +176,7 @@
         ]
       },
       {
-        "nombre": "Limonada cherry",
+        "nombre": "Limonada blue berry",
         "descripcion": "",
         "variantes": [
           {
@@ -190,7 +190,7 @@
         ]
       },
       {
-        "nombre": "Limonada blue berry",
+        "nombre": "Limonada cherry",
         "descripcion": "",
         "variantes": [
           {
@@ -237,6 +237,11 @@
         "precio": 8
       },
       {
+        "nombre": "1.5 litro",
+        "descripcion": "",
+        "precio": 10
+      },
+      {
         "nombre": "Gordita",
         "descripcion": "",
         "precio": 6
@@ -250,8 +255,8 @@
   },
   {
     "titulo": "Cafés",
-    "pagina": 5,
-    "oculta": true,
+    "pagina": 3,
+    "oculta": false,
     "subtitulo": "",
     "columnas": [],
     "platos": [
@@ -313,18 +318,13 @@
         "nombre": "Huevo frito",
         "descripcion": "",
         "precio": 2
-      },
-      {
-        "nombre": "Sopa extra",
-        "descripcion": "",
-        "precio": 4
       }
     ]
   },
   {
     "titulo": "Menú Criollo",
     "pagina": 1,
-    "oculta": false,
+    "oculta": true,
     "subtitulo": "",
     "columnas": [],
     "platos": [
@@ -353,7 +353,7 @@
   {
     "titulo": "Menú Ejecutivo",
     "pagina": 1,
-    "oculta": false,
+    "oculta": true,
     "subtitulo": "",
     "columnas": [],
     "platos": [
@@ -402,7 +402,7 @@
   {
     "titulo": "Carta",
     "pagina": 2,
-    "oculta": false,
+    "oculta": true,
     "subtitulo": "",
     "columnas": [],
     "platos": [
