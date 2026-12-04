@@ -42,6 +42,11 @@
         "precio": 20
       },
       {
+        "nombre": "Milanesa",
+        "descripcion": "Arroz + papas fritas crocantes + milanesa + ensalada",
+        "precio": 18
+      },
+      {
         "nombre": "Pollo broaster",
         "descripcion": "Papas fritas + pollo + ensalada",
         "variantes": [
@@ -237,11 +242,6 @@
         "precio": 8
       },
       {
-        "nombre": "1.5 litro",
-        "descripcion": "",
-        "precio": 10
-      },
-      {
         "nombre": "Gordita",
         "descripcion": "",
         "precio": 6
@@ -318,6 +318,11 @@
         "nombre": "Huevo frito",
         "descripcion": "",
         "precio": 2
+      },
+      {
+        "nombre": "Sopa extra",
+        "descripcion": "",
+        "precio": 4
       }
     ]
   },
@@ -329,17 +334,17 @@
     "columnas": [],
     "platos": [
       {
-        "nombre": "Pavita asada",
-        "descripcion": "Con papas doradas",
-        "precio": 12
-      },
-      {
-        "nombre": "Pollo al sillao",
+        "nombre": "Tallarines rojos",
         "descripcion": "",
         "precio": 12
       },
       {
-        "nombre": "Repollo saltado",
+        "nombre": "Pollo frito",
+        "descripcion": "",
+        "precio": 12
+      },
+      {
+        "nombre": "Saltado de brócoli",
         "descripcion": "",
         "precio": 12
       },
@@ -425,11 +430,6 @@
         "nombre": "Chicharrón de pollo",
         "descripcion": "Arroz + papas fritas + trozos de pollo + ensalada",
         "precio": 20
-      },
-      {
-        "nombre": "Milanesa",
-        "descripcion": "Arroz + papas fritas crocantes + milanesa + ensalada",
-        "precio": 18
       },
       {
         "nombre": "Tortilla de pollo",
