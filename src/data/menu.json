@@ -2,7 +2,7 @@
   {
     "titulo": "Carta",
     "pagina": 1,
-    "oculta": true,
+    "oculta": false,
     "subtitulo": "",
     "columnas": [],
     "platos": [
@@ -87,7 +87,7 @@
   {
     "titulo": "Alitas",
     "pagina": 1,
-    "oculta": true,
+    "oculta": false,
     "subtitulo": "",
     "columnas": [],
     "platos": [
@@ -121,7 +121,7 @@
   {
     "titulo": "Parrillas",
     "pagina": 2,
-    "oculta": true,
+    "oculta": false,
     "subtitulo": "",
     "columnas": [],
     "platos": [
@@ -242,6 +242,11 @@
         "precio": 8
       },
       {
+        "nombre": "1.5 litro",
+        "descripcion": "",
+        "precio": 10
+      },
+      {
         "nombre": "Gordita",
         "descripcion": "",
         "precio": 6
@@ -256,7 +261,7 @@
   {
     "titulo": "Cafés",
     "pagina": 3,
-    "oculta": true,
+    "oculta": false,
     "subtitulo": "",
     "columnas": [],
     "platos": [
@@ -318,18 +323,13 @@
         "nombre": "Huevo frito",
         "descripcion": "",
         "precio": 2
-      },
-      {
-        "nombre": "Sopa extra",
-        "descripcion": "",
-        "precio": 4
       }
     ]
   },
   {
     "titulo": "Menú Criollo",
     "pagina": 1,
-    "oculta": false,
+    "oculta": true,
     "subtitulo": "",
     "columnas": [],
     "platos": [
@@ -358,7 +358,7 @@
   {
     "titulo": "Menú Ejecutivo",
     "pagina": 1,
-    "oculta": false,
+    "oculta": true,
     "subtitulo": "",
     "columnas": [],
     "platos": [
@@ -407,7 +407,7 @@
   {
     "titulo": "Carta",
     "pagina": 2,
-    "oculta": false,
+    "oculta": true,
     "subtitulo": "",
     "columnas": [],
     "platos": [
