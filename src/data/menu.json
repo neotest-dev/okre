@@ -181,20 +181,6 @@
         ]
       },
       {
-        "nombre": "Limonada blue berry",
-        "descripcion": "",
-        "variantes": [
-          {
-            "etiqueta": "Vaso",
-            "precio": 5
-          },
-          {
-            "etiqueta": "1 litro",
-            "precio": 15
-          }
-        ]
-      },
-      {
         "nombre": "Limonada cherry",
         "descripcion": "",
         "variantes": [
@@ -209,7 +195,7 @@
         ]
       },
       {
-        "nombre": "Chicha morada",
+        "nombre": "Limonada blue berry",
         "descripcion": "",
         "variantes": [
           {
@@ -240,6 +226,11 @@
         "nombre": "1 litro",
         "descripcion": "",
         "precio": 8
+      },
+      {
+        "nombre": "1.5 litro",
+        "descripcion": "",
+        "precio": 10
       },
       {
         "nombre": "Gordita",
@@ -334,18 +325,23 @@
     "columnas": [],
     "platos": [
       {
-        "nombre": "Pollo asado",
-        "descripcion": "",
-        "precio": 12
-      },
-      {
-        "nombre": "Cau cau",
+        "nombre": "Escabeche de pollo",
         "descripcion": "",
         "precio": 12
       },
       {
         "nombre": "Pescado frito",
-        "descripcion": "Menestra, frijol garbancillo",
+        "descripcion": "",
+        "precio": 12
+      },
+      {
+        "nombre": "Repollo saltado",
+        "descripcion": "",
+        "precio": 12
+      },
+      {
+        "nombre": "Pollo frito c/menestra",
+        "descripcion": "Menestra, lentejita serrana.",
         "precio": 12
       }
     ]
@@ -361,11 +357,6 @@
         "nombre": "Milanesa",
         "descripcion": "Arroz + papas fritas crocantes + milanesa + ensalada",
         "precio": 15
-      },
-      {
-        "nombre": "Cabrito",
-        "descripcion": "Arroz + frijol + yuca, carne + ensalada",
-        "precio": 18
       },
       {
         "nombre": "Tallarín saltado",
