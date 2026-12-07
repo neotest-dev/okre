@@ -2,7 +2,7 @@
   {
     "titulo": "Carta",
     "pagina": 1,
-    "oculta": true,
+    "oculta": false,
     "subtitulo": "",
     "columnas": [],
     "platos": [
@@ -40,11 +40,6 @@
         "nombre": "Chicharrón de pollo",
         "descripcion": "Arroz + papas fritas + trozos de pollo + ensalada",
         "precio": 20
-      },
-      {
-        "nombre": "Milanesa",
-        "descripcion": "Arroz + papas fritas crocantes + milanesa + ensalada",
-        "precio": 18
       },
       {
         "nombre": "Pollo broaster",
@@ -87,7 +82,7 @@
   {
     "titulo": "Alitas",
     "pagina": 1,
-    "oculta": true,
+    "oculta": false,
     "subtitulo": "",
     "columnas": [],
     "platos": [
@@ -121,7 +116,7 @@
   {
     "titulo": "Parrillas",
     "pagina": 2,
-    "oculta": true,
+    "oculta": false,
     "subtitulo": "",
     "columnas": [],
     "platos": [
@@ -144,7 +139,7 @@
   },
   {
     "titulo": "Bebidas",
-    "pagina": 3,
+    "pagina": 2,
     "oculta": false,
     "subtitulo": "",
     "columnas": [
@@ -181,6 +176,20 @@
         ]
       },
       {
+        "nombre": "Limonada blue berry",
+        "descripcion": "",
+        "variantes": [
+          {
+            "etiqueta": "Vaso",
+            "precio": 5
+          },
+          {
+            "etiqueta": "1 litro",
+            "precio": 15
+          }
+        ]
+      },
+      {
         "nombre": "Limonada cherry",
         "descripcion": "",
         "variantes": [
@@ -195,7 +204,7 @@
         ]
       },
       {
-        "nombre": "Limonada blue berry",
+        "nombre": "Chicha morada",
         "descripcion": "",
         "variantes": [
           {
@@ -212,9 +221,9 @@
   },
   {
     "titulo": "Gaseosas",
-    "pagina": 3,
+    "pagina": 2,
     "oculta": false,
-    "subtitulo": "Inca Kola / Coca cola",
+    "subtitulo": "",
     "columnas": [],
     "platos": [
       {
@@ -247,7 +256,7 @@
   {
     "titulo": "Cafés",
     "pagina": 3,
-    "oculta": true,
+    "oculta": false,
     "subtitulo": "",
     "columnas": [],
     "platos": [
@@ -309,148 +318,6 @@
         "nombre": "Huevo frito",
         "descripcion": "",
         "precio": 2
-      },
-      {
-        "nombre": "Sopa extra",
-        "descripcion": "",
-        "precio": 4
-      }
-    ]
-  },
-  {
-    "titulo": "Menú Criollo",
-    "pagina": 1,
-    "oculta": false,
-    "subtitulo": "",
-    "columnas": [],
-    "platos": [
-      {
-        "nombre": "Escabeche de pollo",
-        "descripcion": "",
-        "precio": 12
-      },
-      {
-        "nombre": "Pescado frito",
-        "descripcion": "",
-        "precio": 12
-      },
-      {
-        "nombre": "Repollo saltado",
-        "descripcion": "",
-        "precio": 12
-      },
-      {
-        "nombre": "Pollo frito c/menestra",
-        "descripcion": "Menestra, lentejita serrana.",
-        "precio": 12
-      }
-    ]
-  },
-  {
-    "titulo": "Menú Ejecutivo",
-    "pagina": 1,
-    "oculta": false,
-    "subtitulo": "",
-    "columnas": [],
-    "platos": [
-      {
-        "nombre": "Milanesa",
-        "descripcion": "Arroz + papas fritas crocantes + milanesa + ensalada",
-        "precio": 15
-      },
-      {
-        "nombre": "Tallarín saltado",
-        "descripcion": "Pasta de tallarines + trozos de carne + especias orientales y criollas",
-        "precio": 15
-      },
-      {
-        "nombre": "Lomo saltado",
-        "descripcion": "Trozos de lomo fino arrebozado con frescas verduras + papas fritas + arroz",
-        "precio": 15
-      },
-      {
-        "nombre": "Saltado de pollo",
-        "descripcion": "Trozos de pechuga arrebozado con frescas verduras + papas fritas + arroz",
-        "precio": 14
-      },
-      {
-        "nombre": "Pollo a la plancha",
-        "descripcion": "Filete de pechuga + papas fritas crocantes + ensalada + cremas + arroz",
-        "precio": 15
-      },
-      {
-        "nombre": "Alitas (BBQ, maracuyá, acevichada)",
-        "descripcion": "Arroz + papas fritas + 3 piezas de alitas + ensalada",
-        "precio": 14
-      },
-      {
-        "nombre": "Churrasco",
-        "descripcion": "Arroz + papas fritas + churrasco + ensalada",
-        "precio": 16
-      },
-      {
-        "nombre": "Pollo broaster",
-        "descripcion": "Arroz + papas fritas + pollo + ensalada",
-        "precio": 15
-      }
-    ]
-  },
-  {
-    "titulo": "Carta",
-    "pagina": 2,
-    "oculta": false,
-    "subtitulo": "",
-    "columnas": [],
-    "platos": [
-      {
-        "nombre": "Lomo saltado",
-        "descripcion": "Trozos de lomo fino arrebozado con frescas verduras + papas fritas + arroz",
-        "precio": 25
-      },
-      {
-        "nombre": "Saltado de pollo",
-        "descripcion": "Trozos de pechuga arrebozado con frescas verduras + papas fritas + arroz",
-        "precio": 18
-      },
-      {
-        "nombre": "Pollo a la plancha",
-        "descripcion": "Filete de pechuga + papas fritas crocantes + ensalada + cremas + arroz",
-        "precio": 18
-      },
-      {
-        "nombre": "Chicharrón de pollo",
-        "descripcion": "Arroz + papas fritas + trozos de pollo + ensalada",
-        "precio": 20
-      },
-      {
-        "nombre": "Milanesa",
-        "descripcion": "Arroz + papas fritas crocantes + milanesa + ensalada",
-        "precio": 18
-      },
-      {
-        "nombre": "Tortilla de pollo",
-        "descripcion": "Arroz + yuquitas fritas + zarza criolla + tortilla",
-        "precio": 17
-      },
-      {
-        "nombre": "Tallarín saltado",
-        "descripcion": "Pasta de tallarines + trozos de carne + especias orientales y criollas",
-        "precio": 20
-      },
-      {
-        "nombre": "Chaufa de pollo",
-        "descripcion": "Arroz + huevo + trozos de pollo + especias orientales + wantán",
-        "precio": 17
-      },
-      {
-        "nombre": "Tortilla de huevo",
-        "descripcion": "Arroz + yuquitas fritas + zarza criolla + tortilla",
-        "precio": 15
-      },
-      {
-        "nombre": "Alitas (BBQ, acevichadas y maracuyá)",
-        "descripcion": "Papas fritas + 5 piezas de alitas + ensalada",
-        "precio": 17
       }
     ]
   }
