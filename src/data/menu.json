@@ -3,7 +3,8 @@
     "titulo": "Menú criollo",
     "pagina": 1,
     "oculta": false,
-    "subtitulo": "El menú Criollo y Ejecutivo incluye entrada y su vaso de refresco (carambola). Entradas: sopa de crema de arveja, tequeños y ocopa.",
+    "subtitulo": "El menú Criollo y Ejecutivo incluye entrada y su vaso de refresco (carambola).",
+    "entradas": ["Sopa de crema de arveja", "Tequeños", "Ocopa"],
     "columnas": [],
     "platos": [
       { "nombre": "Carne guisada", "descripcion": "", "precio": 12 },

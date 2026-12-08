@@ -16,6 +16,7 @@ export interface MenuCategory {
   id: string;
   title: string;
   subtitle?: string;
+  starters?: string[];
   columns?: string[];
   items: MenuItem[];
   page: number;
@@ -36,6 +37,7 @@ export const menu: MenuCategory[] = (data as any[]).map((c) => {
     id: count === 1 ? baseId : `${baseId}-${count}`,
     title: c.titulo === "Carta (Almuerzo)" ? "Carta" : c.titulo,
     subtitle: c.subtitulo || undefined,
+    starters: c.entradas?.length ? c.entradas : undefined,
     columns: c.columnas?.length ? c.columnas : undefined,
     page: Number(c.pagina) || 1,
     hidden: !!c.oculta,
