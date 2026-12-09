@@ -304,6 +304,11 @@
         "nombre": "Huevo frito",
         "descripcion": "",
         "precio": 2
+      },
+      {
+        "nombre": "Taper extra",
+        "descripcion": "",
+        "precio": 1
       }
     ]
   }
