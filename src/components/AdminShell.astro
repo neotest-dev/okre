@@ -1,0 +1,44 @@
+---
+import StaffLayout from "../layouts/StaffLayout.astro";
+const { title, adminName } = Astro.props;
+---
+
+<StaffLayout title={`${title} | OKRE · Administración`}>
+  <div class="min-h-dvh">
+    <header class="border-b border-[#873620]/15 bg-[#f5eee5] shadow-sm">
+      <div class="mx-auto flex max-w-6xl flex-wrap items-center gap-3 px-4 py-3 sm:px-6">
+        <a href="/admin" class="flex min-w-0 flex-1 items-center gap-3">
+          <img src="/logo.png" alt="OKRE" class="h-10 w-10 rounded-full object-contain" />
+          <span class="font-display text-lg font-semibold text-[#873620]">Administración OKRE</span>
+        </a>
+        <span class="hidden text-sm text-stone-600 sm:block">{adminName}</span>
+        <button id="logout" class="rounded-xl border border-[#873620]/25 px-3 py-2 text-sm font-semibold text-[#873620] hover:bg-[#873620]/5">Salir</button>
+      </div>
+      <nav class="mx-auto flex max-w-6xl gap-2 overflow-x-auto px-4 pb-3 sm:px-6">
+        <a class="nav-link" href="/admin">Resumen</a>
+        <a class="nav-link" href="/admin/personal">Personal</a>
+        <a class="nav-link" href="/admin/reportes">Reportes y pagos</a>
+        <a class="nav-link" href="/asistencia">Puesto de asistencia</a>
+      </nav>
+    </header>
+    <main class="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
+      <div class="mb-6">
+        <h1 class="font-display text-3xl font-semibold text-[#873620]">{title}</h1>
+        <slot name="description" />
+      </div>
+      <slot />
+    </main>
+  </div>
+</StaffLayout>
+
+<script>
+  document.getElementById("logout")?.addEventListener("click", async () => {
+    await fetch("/api/admin/logout", { method: "POST" });
+    location.href = "/admin/login";
+  });
+</script>
+
+<style>
+  @reference "../styles/global.css";
+  .nav-link { @apply whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold text-[#873620] transition hover:bg-[#873620]/10; }
+</style>

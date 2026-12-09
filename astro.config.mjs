@@ -4,16 +4,18 @@ import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import tailwindcss from '@tailwindcss/vite';
+import vercel from '@astrojs/vercel';
 
 // Solo en desarrollo: permite que el panel /admin guarde src/data/menu.json
+/** @type {{ name: string, apply: string, configureServer: (server: any) => void }} */
 const guardarMenu = {
   name: 'guardar-menu',
   apply: 'serve',
-  configureServer(server) {
-    server.middlewares.use('/__guardar-menu', (req, res) => {
+  configureServer(/** @type {any} */ server) {
+    server.middlewares.use('/__guardar-menu', (/** @type {any} */ req, /** @type {any} */ res) => {
       if (req.method !== 'POST') { res.statusCode = 405; return res.end(); }
       let body = '';
-      req.on('data', (c) => (body += c));
+      req.on('data', (/** @type {any} */ c) => (body += c));
       req.on('end', () => {
         try {
           const json = JSON.stringify(JSON.parse(body), null, 2);
@@ -30,6 +32,7 @@ const guardarMenu = {
 
 // https://astro.build/config
 export default defineConfig({
+  adapter: vercel(),
   vite: {
     plugins: [tailwindcss(), guardarMenu]
   }

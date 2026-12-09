@@ -1,0 +1,124 @@
+---
+import StaffLayout from "../layouts/StaffLayout.astro";
+import { createHash } from "node:crypto";
+import { createDatabaseClient } from "../lib/supabase";
+export const prerender = false;
+Astro.response.headers.set("Cache-Control", "no-store");
+
+const token = Astro.cookies.get("okre_kiosk")?.value;
+let device: { id: string; label: string } | null = null;
+if (token) {
+  const hash = createHash("sha256").update(token).digest("hex");
+  const { data } = await createDatabaseClient().from("authorized_devices")
+    .select("id, label").eq("token_hash", hash).is("revoked_at", null).maybeSingle();
+  device = data;
+}
+---
+
+<StaffLayout title="Asistencia | OKRE · Arte y Sabor">
+  <main class="mx-auto flex min-h-dvh w-full max-w-xl flex-col px-4 py-5 sm:justify-center sm:py-8">
+    <header class="mb-5 flex items-center justify-center gap-3 text-center">
+      <img src="/logo.png" alt="OKRE · Arte y Sabor" class="h-14 w-14 object-contain sm:h-16 sm:w-16" />
+      <div class="text-left"><p class="font-display text-2xl font-semibold text-[#873620]">OKRE</p><p class="text-xs font-semibold uppercase tracking-[.15em] text-stone-600">Arte y Sabor · Asistencia</p></div>
+    </header>
+
+    {
+      !device ? (
+        <section class="rounded-3xl border border-[#873620]/10 bg-[#f8f3ed] p-7 text-center shadow-xl sm:p-9">
+          <div class="mx-auto mb-4 grid size-14 place-items-center rounded-full bg-amber-100 text-2xl">🔒</div>
+          <h1 class="font-display text-2xl font-semibold text-[#873620]">Equipo sin autorizar</h1>
+          <p class="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-stone-600">Pide al administrador que inicie sesión en este equipo y lo autorice como tablet o computadora de caja.</p>
+          <a href="/admin/login?next=%2Fasistencia" class="mt-6 inline-flex min-h-12 items-center justify-center rounded-xl bg-[#873620] px-6 font-bold text-white">Ingresar como administrador</a>
+        </section>
+      ) : (
+        <section class="rounded-3xl border border-[#873620]/10 bg-[#f8f3ed] p-5 shadow-xl sm:p-8">
+          <div class="mb-5 flex flex-wrap items-center justify-between gap-2 border-b border-stone-200 pb-4">
+            <div><p id="clock-date" class="text-sm font-semibold text-stone-600"></p><p id="clock-time" class="font-display text-3xl font-semibold tabular-nums text-[#873620] sm:text-4xl"></p></div>
+            <span class="rounded-full bg-green-100 px-3 py-1.5 text-xs font-bold text-green-800">Equipo autorizado · {device.label}</span>
+          </div>
+          <h1 class="text-center font-display text-2xl font-semibold text-stone-800">Ingresa tu PIN personal</h1>
+          <div id="pin-display" class="mx-auto my-5 flex h-14 max-w-xs items-center justify-center rounded-2xl border-2 border-[#873620]/20 bg-white text-3xl tracking-[.65em] text-[#873620]" aria-label="PIN oculto" aria-live="polite">○ ○ ○ ○ ○ ○</div>
+          <input id="pin-capture" class="sr-only" inputmode="numeric" autocomplete="off" aria-label="PIN de seis dígitos" maxlength="6" />
+          <div id="keypad" class="mx-auto grid max-w-xs grid-cols-3 gap-2.5" aria-label="Teclado numérico">
+            {Array.from({ length: 9 }, (_, i) => i + 1).map((number) => <button type="button" class="key-button" data-digit={number}>{number}</button>)}
+            <button type="button" class="key-action" data-key-action="clear">Borrar</button>
+            <button type="button" class="key-button" data-digit="0">0</button>
+            <button type="button" class="key-action" data-key-action="back">⌫</button>
+          </div>
+          <p id="attendance-message" class="mt-4 min-h-6 text-center text-sm font-semibold" role="status" aria-live="polite"></p>
+          <div class="mt-3 grid grid-cols-2 gap-3">
+            <button id="clock-in" type="button" class="punch-button bg-[#873620] hover:bg-[#6f2b19]">Entrada</button>
+            <button id="clock-out" type="button" class="punch-button bg-stone-700 hover:bg-stone-800">Salida</button>
+          </div>
+          <p class="mt-4 text-center text-xs text-stone-500">El PIN se borra después de cada intento. Si hay un problema, avisa al administrador.</p>
+        </section>
+      )
+    }
+  </main>
+</StaffLayout>
+
+<script>
+if (document.getElementById("keypad")) {
+  const dateEl = document.getElementById("clock-date")!;
+  const timeEl = document.getElementById("clock-time")!;
+  const pinDisplay = document.getElementById("pin-display")!;
+  const message = document.getElementById("attendance-message")!;
+  const pin = document.getElementById("pin-capture") as HTMLInputElement;
+  const MAX = 6;
+  let busy = false;
+  const updateClock = () => {
+    const now = new Date();
+    dateEl.textContent = new Intl.DateTimeFormat("es-PE", { timeZone: "America/Lima", weekday: "long", year: "numeric", month: "long", day: "numeric" }).format(now);
+    timeEl.textContent = new Intl.DateTimeFormat("es-PE", { timeZone: "America/Lima", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).format(now);
+  };
+  const renderPin = () => { pinDisplay.textContent = pin.value ? `${"● ".repeat(pin.value.length)}${"○ ".repeat(MAX - pin.value.length)}`.trim() : "○ ○ ○ ○ ○ ○"; };
+  updateClock();
+  setInterval(updateClock, 1000);
+  const addDigit = (digit: string) => { if (pin.value.length < MAX) { pin.value += digit; renderPin(); message.textContent = ""; } };
+  document.getElementById("keypad")!.addEventListener("click", (event) => {
+    const button = (event.target as HTMLElement).closest<HTMLButtonElement>("button");
+    if (!button || busy) return;
+    if (button.dataset.digit) addDigit(button.dataset.digit);
+    else if (button.dataset.keyAction === "clear") { pin.value = ""; renderPin(); }
+    else if (button.dataset.keyAction === "back") { pin.value = pin.value.slice(0, -1); renderPin(); }
+  });
+  document.addEventListener("keydown", (event) => {
+    if (busy || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (/^\d$/.test(event.key)) { event.preventDefault(); addDigit(event.key); }
+    else if (event.key === "Backspace") { event.preventDefault(); pin.value = pin.value.slice(0, -1); renderPin(); }
+    else if (event.key === "Escape") { pin.value = ""; renderPin(); }
+  });
+  async function punch(action: "in" | "out") {
+    if (busy) return;
+    if (pin.value.length !== MAX) { message.textContent = "Ingresa los seis dígitos del PIN."; message.className = "mt-4 min-h-6 text-center text-sm font-semibold text-amber-800"; return; }
+    busy = true;
+    message.textContent = "Registrando…";
+    message.className = "mt-4 min-h-6 text-center text-sm font-semibold text-stone-600";
+    try {
+      const response = await fetch("/api/attendance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pin: pin.value, action }) });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error ?? "No se pudo registrar.");
+      const r = data.result;
+      const at = new Intl.DateTimeFormat("es-PE", { timeZone: "America/Lima", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }).format(new Date(r.at));
+      message.textContent = `✓ ${r.action === "in" ? "Entrada" : "Salida"} registrada · ${r.name} · ${r.role} · ${at}`;
+      message.className = "mt-4 min-h-6 text-center text-sm font-bold text-green-800";
+    } catch (error) {
+      message.textContent = error instanceof Error ? error.message : "Error de conexión.";
+      message.className = "mt-4 min-h-6 text-center text-sm font-bold text-red-700";
+    } finally {
+      pin.value = "";
+      renderPin();
+      busy = false;
+    }
+  }
+  document.getElementById("clock-in")!.addEventListener("click", () => punch("in"));
+  document.getElementById("clock-out")!.addEventListener("click", () => punch("out"));
+}
+</script>
+
+<style>
+  @reference "../styles/global.css";
+  .key-button { @apply min-h-16 rounded-2xl border border-[#873620]/10 bg-white font-display text-2xl font-semibold text-[#873620] shadow-sm transition active:scale-95 active:bg-[#f4e8dc]; }
+  .key-action { @apply min-h-16 rounded-2xl bg-[#e8ded0] px-1 text-sm font-bold text-stone-700 transition active:scale-95; }
+  .punch-button { @apply min-h-14 rounded-2xl px-3 py-3 text-lg font-bold text-white shadow-md transition active:scale-[.98] disabled:opacity-50; }
+</style>

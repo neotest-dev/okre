@@ -1,0 +1,46 @@
+---
+import StaffLayout from "../../layouts/StaffLayout.astro";
+export const prerender = false;
+Astro.response.headers.set("Cache-Control", "no-store");
+---
+
+<StaffLayout title="Ingresar | Administración OKRE">
+  <main class="grid min-h-dvh place-items-center p-4">
+    <form id="login-form" class="w-full max-w-md rounded-3xl border border-[#873620]/10 bg-[#f8f3ed] p-7 shadow-xl sm:p-9">
+      <img src="/logo.png" alt="OKRE · Arte y Sabor" class="mx-auto mb-4 h-20 w-20 object-contain" />
+      <p class="text-center text-xs font-bold uppercase tracking-[.2em] text-[#873620]/70">Acceso privado</p>
+      <h1 class="mt-1 text-center font-display text-3xl font-semibold text-[#873620]">Administración</h1>
+      <label class="mt-7 block text-sm font-semibold">Correo
+        <input id="email" type="email" autocomplete="username" required class="form-input mt-1" />
+      </label>
+      <label class="mt-4 block text-sm font-semibold">Contraseña
+        <input id="password" type="password" autocomplete="current-password" required class="form-input mt-1" />
+      </label>
+      <p id="error" class="mt-3 min-h-5 text-sm font-semibold text-red-700" role="alert"></p>
+      <button class="mt-2 w-full rounded-xl bg-[#873620] py-3 font-bold text-white shadow transition hover:bg-[#6f2b19]">Iniciar sesión</button>
+      <a href="/" class="mt-5 block text-center text-sm font-medium text-stone-600 underline">Volver a la carta</a>
+    </form>
+  </main>
+</StaffLayout>
+
+<script>
+  const form = document.getElementById("login-form") as HTMLFormElement;
+  const error = document.getElementById("error")!;
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    error.textContent = "Verificando acceso…";
+    const response = await fetch("/api/admin/login", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: (document.getElementById("email") as HTMLInputElement).value, password: (document.getElementById("password") as HTMLInputElement).value }),
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) { error.textContent = result.error ?? "No se pudo iniciar sesión."; return; }
+    const next = new URLSearchParams(location.search).get("next");
+    location.href = next === "/asistencia" ? "/admin?autorizar=1" : "/admin";
+  });
+</script>
+
+<style>
+  @reference "../../styles/global.css";
+  .form-input { @apply w-full rounded-xl border border-stone-300 bg-white px-4 py-3 text-base outline-none focus:border-[#873620] focus:ring-2 focus:ring-[#873620]/20; }
+</style>

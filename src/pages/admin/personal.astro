@@ -1,0 +1,98 @@
+---
+import AdminShell from "../../components/AdminShell.astro";
+import { getAdmin } from "../../lib/admin";
+export const prerender = false;
+Astro.response.headers.set("Cache-Control", "no-store");
+const auth = await getAdmin(Astro.cookies, Astro.request);
+if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fpersonal");
+---
+
+<AdminShell title="Gestión de personal" adminName={auth.admin.full_name}>
+  <section class="mb-6 rounded-2xl bg-[#f8f3ed] p-5 shadow-sm sm:p-6">
+    <h2 class="font-display text-xl font-semibold text-[#873620]">Registrar trabajador</h2>
+    <p class="mt-1 text-sm text-stone-600">El PIN debe tener seis dígitos y ser único. No se vuelve a mostrar después de guardarlo.</p>
+    <form id="create-employee" class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <label class="field-label lg:col-span-2">Nombres y apellidos<input name="full_name" class="field-input" required maxlength="120" autocomplete="name" /></label>
+      <label class="field-label">Cargo<select name="role" class="field-input"><option>Cocinero</option><option>Ayudante de cocina</option><option>Mesero</option><option>Cajero</option><option>Otros</option></select></label>
+      <label class="field-label">Fecha de incorporación<input name="hired_on" type="date" class="field-input" required /></label>
+      <label class="field-label">PIN de 6 dígitos<input name="pin" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="new-password" class="field-input" required /></label>
+      <div class="sm:col-span-2 lg:col-span-5"><button class="rounded-xl bg-[#873620] px-5 py-3 font-bold text-white hover:bg-[#6f2b19]">Crear trabajador</button><span id="create-message" class="ml-3 text-sm font-semibold" role="status"></span></div>
+    </form>
+  </section>
+
+  <section class="rounded-2xl bg-[#f8f3ed] p-5 shadow-sm sm:p-6">
+    <div class="mb-4 flex flex-wrap items-center justify-between gap-3"><h2 class="font-display text-xl font-semibold text-[#873620]">Personal</h2><label class="text-sm font-medium">Mostrar<select id="employee-filter" class="ml-2 rounded-lg border border-stone-300 bg-white px-3 py-2"><option value="all">Todos</option><option value="active">Activos</option><option value="inactive">Inactivos</option></select></label></div>
+    <p id="employees-message" class="mb-3 text-sm" role="status"></p>
+    <div id="employee-list" class="space-y-3"><p class="text-sm text-stone-500">Cargando personal…</p></div>
+  </section>
+</AdminShell>
+
+<script>
+  const roles = ["Cocinero", "Ayudante de cocina", "Mesero", "Cajero", "Otros"];
+  const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
+  const todayLima = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Lima", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  const createForm = document.getElementById("create-employee") as HTMLFormElement;
+  (createForm.elements.namedItem("hired_on") as HTMLInputElement).value = todayLima();
+  const list = document.getElementById("employee-list")!;
+  const message = document.getElementById("employees-message")!;
+  let employees: any[] = [];
+
+  function render() {
+    const filter = (document.getElementById("employee-filter") as HTMLSelectElement).value;
+    const shown = employees.filter((e) => filter === "all" || (filter === "active" ? e.active : !e.active));
+    list.innerHTML = shown.length ? shown.map((e) => `
+      <details class="employee-card rounded-xl border border-stone-200 bg-white p-4" data-id="${esc(e.id)}">
+        <summary class="flex cursor-pointer flex-wrap items-center gap-2 font-semibold"><span class="flex-1">${esc(e.full_name)} <span class="ml-1 text-sm font-normal text-stone-500">· ${esc(e.role)}</span></span><span class="rounded-full px-3 py-1 text-xs ${e.active ? "bg-green-100 text-green-800" : "bg-stone-200 text-stone-600"}">${e.active ? "Activo" : "Inactivo"}</span></summary>
+        <form class="edit-employee mt-4 grid gap-3 border-t border-stone-100 pt-4 sm:grid-cols-2 lg:grid-cols-5">
+          <label class="field-label lg:col-span-2">Nombre<input name="full_name" class="field-input" value="${esc(e.full_name)}" required maxlength="120" /></label>
+          <label class="field-label">Cargo<select name="role" class="field-input">${roles.map((role) => `<option ${role === e.role ? "selected" : ""}>${esc(role)}</option>`).join("")}</select></label>
+          <label class="field-label">Incorporación<input name="hired_on" type="date" class="field-input" value="${esc(e.hired_on)}" required /></label>
+          <label class="field-label">Nuevo PIN (opcional)<input name="pin" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="new-password" class="field-input" placeholder="Dejar vacío para conservar" /></label>
+          <label class="flex items-center gap-2 text-sm font-semibold"><input name="active" type="checkbox" class="size-4 accent-[#873620]" ${e.active ? "checked" : ""} /> Trabajador activo</label>
+          <div class="sm:col-span-2 lg:col-span-5"><button class="rounded-xl bg-[#873620] px-4 py-2.5 font-bold text-white">Guardar cambios</button><span class="save-message ml-3 text-sm font-semibold"></span></div>
+        </form>
+      </details>`).join("") : '<p class="text-sm text-stone-500">No hay trabajadores en esta lista.</p>';
+  }
+
+  async function load() {
+    const response = await fetch("/api/admin/employees", { cache: "no-store" });
+    const data = await response.json();
+    if (!response.ok) { message.textContent = data.error ?? "No se pudo cargar el personal."; return; }
+    employees = data.employees;
+    render();
+  }
+  await load();
+  document.getElementById("employee-filter")!.addEventListener("change", render);
+  createForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const fields = new FormData(createForm);
+    const response = await fetch("/api/admin/employees", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.fromEntries(fields)) });
+    const data = await response.json();
+    const result = document.getElementById("create-message")!;
+    result.textContent = response.ok ? "Trabajador creado." : data.error ?? "Error.";
+    result.className = `ml-3 text-sm font-semibold ${response.ok ? "text-green-700" : "text-red-700"}`;
+    if (response.ok) { createForm.reset(); (createForm.elements.namedItem("hired_on") as HTMLInputElement).value = todayLima(); await load(); }
+  });
+  list.addEventListener("submit", async (event) => {
+    const form = (event.target as HTMLElement).closest<HTMLFormElement>(".edit-employee");
+    if (!form) return;
+    event.preventDefault();
+    const fields = new FormData(form);
+    const payload = Object.fromEntries(fields);
+    payload.active = String(fields.has("active"));
+    const response = await fetch(`/api/admin/employees/${encodeURIComponent(form.closest("details")!.dataset.id!)}`, {
+      method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...payload, active: fields.has("active") }),
+    });
+    const data = await response.json();
+    const status = form.querySelector(".save-message")!;
+    status.textContent = response.ok ? "Guardado." : data.error ?? "Error.";
+    status.className = `save-message ml-3 text-sm font-semibold ${response.ok ? "text-green-700" : "text-red-700"}`;
+    if (response.ok) await load();
+  });
+</script>
+
+<style>
+  @reference "../../styles/global.css";
+  .field-label { @apply block text-sm font-semibold text-stone-700; }
+  .field-input { @apply mt-1 w-full rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-sm font-normal outline-none focus:border-[#873620] focus:ring-2 focus:ring-[#873620]/20; }
+</style>

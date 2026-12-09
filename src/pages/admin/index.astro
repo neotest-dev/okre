@@ -1,0 +1,102 @@
+---
+import AdminShell from "../../components/AdminShell.astro";
+import { getAdmin } from "../../lib/admin";
+export const prerender = false;
+Astro.response.headers.set("Cache-Control", "no-store");
+const auth = await getAdmin(Astro.cookies, Astro.request);
+if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin");
+---
+
+<AdminShell title="Resumen" adminName={auth.admin.full_name}>
+  <div id="dashboard" class="space-y-7" aria-live="polite">
+    <p id="dashboard-message" class="rounded-xl bg-white p-4 text-sm text-stone-600 shadow-sm">Cargando datos de asistencia…</p>
+    <section class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <article class="stat-card"><span>Personal activo</span><strong id="active-count">—</strong></article>
+      <article class="stat-card"><span>Presentes ahora · turnos abiertos</span><strong id="present-count">—</strong></article>
+      <article class="stat-card"><span>Turnos finalizados hoy</span><strong id="closed-count">—</strong></article>
+      <article class="stat-card"><span>Horas trabajadas hoy</span><strong><span id="today-hours">—</span> h</strong></article>
+      <article class="stat-card"><span>Horas acumuladas esta semana</span><strong><span id="week-hours">—</span> h</strong></article>
+    </section>
+
+    <section class="rounded-2xl bg-[#f8f3ed] p-5 shadow-sm sm:p-6">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div><h2 class="font-display text-xl font-semibold text-[#873620]">Dispositivo de caja</h2>
+          <p class="mt-1 max-w-2xl text-sm text-stone-600">Autoriza esta tablet o computadora. Luego los trabajadores podrán registrar entrada y salida en <code>/asistencia</code> con su PIN.</p></div>
+        <a href="/asistencia" class="rounded-xl border border-[#873620]/25 px-4 py-2 text-sm font-semibold text-[#873620]">Abrir asistencia</a>
+      </div>
+      <form id="device-form" class="mt-4 flex flex-col gap-2 sm:flex-row">
+        <input id="device-label" class="form-input flex-1" placeholder="Ej.: Tablet caja, PC caja" maxlength="100" required />
+        <button class="rounded-xl bg-[#873620] px-5 py-3 font-bold text-white">Autorizar este equipo</button>
+      </form>
+      <p id="device-message" class="mt-3 text-sm font-semibold" role="status"></p>
+      <ul id="device-list" class="mt-3 divide-y divide-stone-200"></ul>
+    </section>
+
+    <section class="rounded-2xl bg-[#f8f3ed] p-5 shadow-sm sm:p-6">
+      <div class="mb-3 flex items-center justify-between gap-3"><h2 class="font-display text-xl font-semibold text-[#873620]">Turnos en curso</h2><a href="/admin/reportes" class="text-sm font-semibold text-[#873620] underline">Ver reportes</a></div>
+      <div class="overflow-x-auto"><table class="data-table"><thead><tr><th>Trabajador</th><th>Cargo</th><th>Entrada</th></tr></thead><tbody id="open-shifts"><tr><td colspan="3">Cargando…</td></tr></tbody></table></div>
+    </section>
+
+    <section class="rounded-2xl bg-[#f8f3ed] p-5 shadow-sm sm:p-6">
+      <h2 class="mb-3 font-display text-xl font-semibold text-[#873620]">Últimos registros</h2>
+      <div class="overflow-x-auto"><table class="data-table"><thead><tr><th>Trabajador</th><th>Entrada</th><th>Salida</th><th>Estado</th></tr></thead><tbody id="recent-shifts"><tr><td colspan="4">Cargando…</td></tr></tbody></table></div>
+    </section>
+  </div>
+</AdminShell>
+
+<script>
+  const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
+  const time = (s: string) => new Intl.DateTimeFormat("es-PE", { timeZone: "America/Lima", dateStyle: "short", timeStyle: "short" }).format(new Date(s));
+  const message = document.getElementById("dashboard-message")!;
+  const load = async () => {
+    const response = await fetch("/api/admin/dashboard", { cache: "no-store" });
+    const data = await response.json();
+    if (!response.ok) { message.textContent = data.error ?? "Error al cargar."; return; }
+    message.textContent = `Resumen de hoy · ${data.date}`;
+    (document.getElementById("active-count")!).textContent = data.activeEmployees;
+    (document.getElementById("present-count")!).textContent = data.present;
+    (document.getElementById("closed-count")!).textContent = data.closedToday;
+    (document.getElementById("today-hours")!).textContent = data.todayHours;
+    (document.getElementById("week-hours")!).textContent = data.weekHours;
+    document.getElementById("open-shifts")!.innerHTML = data.open.length ? data.open.map((s: any) => `<tr><td>${esc(s.employee?.full_name)}</td><td>${esc(s.employee?.role)}</td><td>${time(s.clock_in)}</td></tr>`).join("") : '<tr><td colspan="3">No hay turnos abiertos.</td></tr>';
+    document.getElementById("recent-shifts")!.innerHTML = data.recent.length ? data.recent.map((s: any) => `<tr><td>${esc(s.employee?.full_name)}</td><td>${time(s.clock_in)}</td><td>${s.clock_out ? time(s.clock_out) : "—"}</td><td>${s.clock_out ? "Finalizado" : "En curso"}</td></tr>`).join("") : '<tr><td colspan="4">Aún no hay registros.</td></tr>';
+  };
+  await load();
+
+  const deviceMessage = document.getElementById("device-message")!;
+  const deviceList = document.getElementById("device-list")!;
+  const loadDevices = async () => {
+    const response = await fetch("/api/admin/devices", { cache: "no-store" });
+    const data = await response.json();
+    if (!response.ok) { deviceMessage.textContent = data.error ?? "No se pudieron cargar dispositivos."; return; }
+    deviceList.innerHTML = data.devices.map((d: any) => `<li class="flex flex-wrap items-center justify-between gap-2 py-3 text-sm"><span><b>${esc(d.label)}</b> · ${d.revoked_at ? "Revocado" : "Activo"} · ${time(d.created_at)}</span>${d.revoked_at ? "" : `<button class="revoke rounded-lg border border-red-300 px-3 py-1.5 font-semibold text-red-700" data-id="${esc(d.id)}">Revocar</button>`}</li>`).join("") || '<li class="py-3 text-sm text-stone-500">Aún no hay dispositivos autorizados.</li>';
+  };
+  await loadDevices();
+  (document.getElementById("device-form") as HTMLFormElement).addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const response = await fetch("/api/admin/devices", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ label: (document.getElementById("device-label") as HTMLInputElement).value }) });
+    const data = await response.json();
+    if (!response.ok) { deviceMessage.textContent = data.error ?? "No se pudo autorizar."; return; }
+    deviceMessage.textContent = `${data.device.label} autorizado en este equipo. Abriendo asistencia…`;
+    location.href = "/asistencia";
+  });
+  deviceList.addEventListener("click", async (event) => {
+    const button = (event.target as HTMLElement).closest<HTMLButtonElement>(".revoke");
+    if (!button || !confirm("¿Revocar este dispositivo? Dejará de registrar asistencia inmediatamente.")) return;
+    const response = await fetch(`/api/admin/devices/${encodeURIComponent(button.dataset.id!)}`, { method: "DELETE" });
+    const data = await response.json();
+    deviceMessage.textContent = response.ok ? "Acceso revocado." : data.error;
+    await loadDevices();
+  });
+</script>
+
+<style>
+  @reference "../../styles/global.css";
+  .stat-card { @apply rounded-2xl border border-[#873620]/10 bg-[#f8f3ed] p-5 shadow-sm; }
+  .stat-card span { @apply block text-sm font-medium text-stone-600; }
+  .stat-card strong { @apply mt-2 block font-display text-3xl font-semibold text-[#873620]; }
+  .form-input { @apply w-full rounded-xl border border-stone-300 bg-white px-4 py-3 text-sm outline-none focus:border-[#873620] focus:ring-2 focus:ring-[#873620]/20; }
+  .data-table { @apply w-full min-w-[34rem] border-collapse text-left text-sm; }
+  .data-table th { @apply border-b border-stone-300 px-3 py-3 text-xs font-bold uppercase tracking-wide text-stone-600; }
+  .data-table td { @apply border-b border-stone-200 px-3 py-3; }
+</style>

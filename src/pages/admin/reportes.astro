@@ -1,0 +1,197 @@
+---
+import AdminShell from "../../components/AdminShell.astro";
+import { getAdmin } from "../../lib/admin";
+export const prerender = false;
+Astro.response.headers.set("Cache-Control", "no-store");
+const auth = await getAdmin(Astro.cookies, Astro.request);
+if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Freportes");
+---
+
+<AdminShell title="Reportes y pagos" adminName={auth.admin.full_name}>
+  <section class="mb-5 rounded-2xl bg-[#f8f3ed] p-5 shadow-sm sm:p-6">
+    <div class="flex flex-wrap gap-2" id="presets">
+      <button data-range="day" class="preset">Diario</button><button data-range="week" class="preset">Semanal</button>
+      <button data-range="month" class="preset">Mensual</button><button data-range="quarter" class="preset">Trimestral</button>
+    </div>
+    <form id="filters" class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <label class="field-label">Desde<input id="from" type="date" class="field-input" required /></label>
+      <label class="field-label">Hasta<input id="to" type="date" class="field-input" required /></label>
+      <label class="field-label">Trabajador<select id="employee" class="field-input"><option value="">Todos</option></select></label>
+      <label class="field-label">Cargo<select id="role" class="field-input"><option value="">Todos</option><option>Cocinero</option><option>Ayudante de cocina</option><option>Mesero</option><option>Cajero</option><option>Otros</option></select></label>
+      <div class="flex items-end gap-2"><button class="min-h-11 flex-1 rounded-xl bg-[#873620] px-4 font-bold text-white">Aplicar filtros</button></div>
+    </form>
+    <p id="report-message" class="mt-3 text-sm font-semibold" role="status"></p>
+  </section>
+
+  <section class="mb-5 rounded-2xl bg-[#f8f3ed] p-5 shadow-sm sm:p-6">
+    <div class="mb-3 flex flex-wrap items-center justify-between gap-3"><div><h2 class="font-display text-xl font-semibold text-[#873620]">Resumen por trabajador</h2><p class="text-sm text-stone-600">Días asistidos, turnos y horas del periodo seleccionado.</p></div><div class="flex gap-2"><button id="csv" class="secondary-button">Exportar CSV</button><button id="print" class="secondary-button">Imprimir</button></div></div>
+    <div class="overflow-x-auto"><table class="data-table"><thead><tr><th>Trabajador</th><th>Cargo</th><th>Días</th><th>Turnos</th><th>Horas</th></tr></thead><tbody id="summary"><tr><td colspan="5">Selecciona un periodo.</td></tr></tbody></table></div>
+  </section>
+
+  <section class="mb-5 rounded-2xl bg-[#f8f3ed] p-5 shadow-sm sm:p-6">
+    <h2 class="mb-3 font-display text-xl font-semibold text-[#873620]">Detalle de turnos</h2>
+    <div class="overflow-x-auto"><table class="data-table"><thead><tr><th>Trabajador</th><th>Cargo</th><th>Entrada</th><th>Salida</th><th>Horas</th><th>Origen</th><th></th></tr></thead><tbody id="shift-rows"><tr><td colspan="7">Cargando…</td></tr></tbody></table></div>
+  </section>
+
+  <section class="rounded-2xl bg-[#f8f3ed] p-5 shadow-sm sm:p-6">
+    <h2 class="font-display text-xl font-semibold text-[#873620]">Estado de pago del periodo</h2>
+    <p class="mt-1 text-sm text-stone-600">Solo registra si el periodo está pagado o pendiente; no calcula montos ni remuneraciones.</p>
+    <label class="field-label mt-4 block">Observación opcional<input id="payment-note" maxlength="1000" class="field-input" placeholder="Ej.: pago en efectivo" /></label>
+    <p id="payment-message" class="mt-2 text-sm font-semibold" role="status"></p>
+    <div id="payments" class="mt-2 divide-y divide-stone-200"></div>
+  </section>
+</AdminShell>
+
+<script>
+  const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
+  const inputLima = (iso: string | null) => {
+    if (!iso) return "";
+    return new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Lima", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(iso)).replace(" ", "T");
+  };
+  const limaText = (iso: string | null) => iso ? new Intl.DateTimeFormat("es-PE", { timeZone: "America/Lima", dateStyle: "short", timeStyle: "short" }).format(new Date(iso)) : "—";
+  const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Lima", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  const fromEl = document.getElementById("from") as HTMLInputElement;
+  const toEl = document.getElementById("to") as HTMLInputElement;
+  const todayDate = today();
+  fromEl.value = todayDate.slice(0, 8) + "01";
+  toEl.value = todayDate;
+  const filters = document.getElementById("filters") as HTMLFormElement;
+  const status = document.getElementById("report-message")!;
+  let employees: any[] = [];
+  let report: any = { shifts: [], payments: [] };
+  let summaries: any[] = [];
+
+  const setRange = (kind: string) => {
+    const d = todayDate;
+    if (kind === "day") fromEl.value = d;
+    if (kind === "week") {
+      const t = new Date(`${d}T12:00:00Z`); t.setUTCDate(t.getUTCDate() - ((t.getUTCDay() + 6) % 7)); fromEl.value = t.toISOString().slice(0, 10);
+    }
+    if (kind === "month") fromEl.value = d.slice(0, 8) + "01";
+    if (kind === "quarter") { const month = Number(d.slice(5, 7)); fromEl.value = `${d.slice(0, 4)}-${String(Math.floor((month - 1) / 3) * 3 + 1).padStart(2, "0")}-01`; }
+    toEl.value = d;
+  };
+  document.getElementById("presets")!.addEventListener("click", (event) => {
+    const button = (event.target as HTMLElement).closest<HTMLButtonElement>("[data-range]");
+    if (button) { setRange(button.dataset.range!); filters.requestSubmit(); }
+  });
+
+  async function loadEmployees() {
+    const response = await fetch("/api/admin/employees", { cache: "no-store" });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error ?? "No se pudo cargar personal.");
+    employees = data.employees;
+    const select = document.getElementById("employee") as HTMLSelectElement;
+    select.innerHTML = '<option value="">Todos</option>' + employees.map((e) => `<option value="${esc(e.id)}">${esc(e.full_name)}</option>`).join("");
+  }
+
+  function renderSummary() {
+    const byId = new Map<string, any>();
+    for (const employee of employees) {
+      if (employeeFilter && employee.id !== employeeFilter) continue;
+      if (roleFilter && employee.role !== roleFilter) continue;
+      byId.set(employee.id, { employee, days: new Set<string>(), shifts: 0, hours: 0 });
+    }
+    for (const shift of report.shifts) {
+      const entry = byId.get(shift.employee_id);
+      if (!entry) continue;
+      const shiftDay = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Lima", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(shift.clock_in));
+      if (shiftDay >= report.from && shiftDay <= report.to) entry.days.add(shiftDay);
+      entry.shifts++;
+      entry.hours += Number(shift.hours);
+    }
+    summaries = [...byId.values()].map((r) => ({ ...r, days: r.days.size, hours: Number(r.hours.toFixed(2)) }));
+    document.getElementById("summary")!.innerHTML = summaries.map((r) => `<tr><td>${esc(r.employee.full_name)}</td><td>${esc(r.employee.role)}</td><td>${r.days}</td><td>${r.shifts}</td><td>${r.hours.toFixed(2)}</td></tr>`).join("") || '<tr><td colspan="5">No hay trabajadores para este filtro.</td></tr>';
+  }
+  let employeeFilter = "";
+  let roleFilter = "";
+
+  function renderShifts() {
+    document.getElementById("shift-rows")!.innerHTML = report.shifts.map((s: any) => `
+      <tr><td>${esc(s.employee?.full_name)}</td><td>${esc(s.employee?.role)}</td><td>${limaText(s.clock_in)}</td><td>${limaText(s.clock_out)}</td><td>${Number(s.hours).toFixed(2)}</td><td>${s.source === "admin_correction" ? "Corregido" : "PIN · dispositivo"}</td><td><button type="button" class="edit-shift rounded-lg border border-[#873620]/25 px-3 py-1.5 text-xs font-bold text-[#873620]" data-id="${esc(s.id)}">Corregir</button></td></tr>
+      <tr class="correction-row hidden" data-for="${esc(s.id)}"><td colspan="7"><form class="correction-form grid gap-2 rounded-xl bg-[#f1e7db] p-3 sm:grid-cols-4" data-id="${esc(s.id)}">
+        <label class="text-xs font-semibold">Entrada<input name="clock_in" type="datetime-local" required class="field-input" value="${inputLima(s.clock_in)}" /></label>
+        <label class="text-xs font-semibold">Salida<input name="clock_out" type="datetime-local" class="field-input" value="${inputLima(s.clock_out)}" /></label>
+        <label class="text-xs font-semibold sm:col-span-2">Motivo<input name="reason" required minlength="3" class="field-input" placeholder="Motivo obligatorio para auditoría" /></label>
+        <div class="sm:col-span-4"><button class="rounded-lg bg-[#873620] px-4 py-2 font-bold text-white">Guardar corrección</button><span class="correction-message ml-2 text-sm font-semibold"></span></div>
+      </form></td></tr>`).join("") || '<tr><td colspan="7">No hay turnos en el periodo.</td></tr>';
+  }
+
+  function renderPayments() {
+    const map = new Map(report.payments.map((p: any) => [`${p.employee_id}:${p.period_start}:${p.period_end}`, p]));
+    const eligible = employees.filter((e) => (!employeeFilter || e.id === employeeFilter) && (!roleFilter || e.role === roleFilter));
+    document.getElementById("payments")!.innerHTML = eligible.map((e) => {
+      const p: any = map.get(`${e.id}:${fromEl.value}:${toEl.value}`);
+      const paid = p?.status === "paid";
+      return `<div class="flex flex-wrap items-center justify-between gap-3 py-3 text-sm"><span><b>${esc(e.full_name)}</b> · ${esc(e.role)} · ${paid ? `Pagado${p.paid_at ? ` el ${limaText(p.paid_at)}` : ""}` : "Pendiente"}${p?.note ? ` · ${esc(p.note)}` : ""}</span><button class="payment-toggle rounded-lg px-3 py-2 font-bold ${paid ? "border border-amber-400 text-amber-900" : "bg-green-700 text-white"}" data-employee="${esc(e.id)}" data-status="${paid ? "pending" : "paid"}">${paid ? "Marcar pendiente" : "Marcar pagado"}</button></div>`;
+    }).join("") || '<p class="py-3 text-sm">No hay trabajadores para este filtro.</p>';
+  }
+
+  async function loadReport() {
+    status.textContent = "Cargando reporte…";
+    const query = new URLSearchParams({ from: fromEl.value, to: toEl.value });
+    employeeFilter = (document.getElementById("employee") as HTMLSelectElement).value;
+    roleFilter = (document.getElementById("role") as HTMLSelectElement).value;
+    if (employeeFilter) query.set("employee_id", employeeFilter);
+    if (roleFilter) query.set("role", roleFilter);
+    const response = await fetch(`/api/admin/reports?${query}`, { cache: "no-store" });
+    const data = await response.json();
+    if (!response.ok) { status.textContent = data.error ?? "No se pudo cargar el reporte."; return; }
+    report = data;
+    status.textContent = `Periodo ${data.from} a ${data.to} · fechas y horas de Lima`;
+    renderSummary(); renderShifts(); renderPayments();
+  }
+
+  try { await loadEmployees(); await loadReport(); }
+  catch (error) { status.textContent = error instanceof Error ? error.message : "Error al cargar."; }
+  filters.addEventListener("submit", (event) => { event.preventDefault(); loadReport(); });
+  document.getElementById("shift-rows")!.addEventListener("click", (event) => {
+    const button = (event.target as HTMLElement).closest<HTMLButtonElement>(".edit-shift");
+    if (button) document.querySelector(`[data-for="${CSS.escape(button.dataset.id!)}"]`)?.classList.toggle("hidden");
+  });
+  document.getElementById("shift-rows")!.addEventListener("submit", async (event) => {
+    const form = (event.target as HTMLElement).closest<HTMLFormElement>(".correction-form");
+    if (!form) return;
+    event.preventDefault();
+    const fields = new FormData(form);
+    const toIso = (value: FormDataEntryValue | null) => value ? new Date(`${String(value)}:00-05:00`).toISOString() : null;
+    const response = await fetch("/api/admin/reports", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: form.dataset.id, clock_in: toIso(fields.get("clock_in")), clock_out: toIso(fields.get("clock_out")), reason: fields.get("reason") }) });
+    const data = await response.json();
+    const label = form.querySelector(".correction-message")!;
+    label.textContent = response.ok ? "Corrección guardada." : data.error ?? "Error.";
+    if (response.ok) await loadReport();
+  });
+  document.getElementById("payments")!.addEventListener("click", async (event) => {
+    const button = (event.target as HTMLElement).closest<HTMLButtonElement>(".payment-toggle");
+    if (!button) return;
+    const response = await fetch("/api/admin/payments", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ employee_id: button.dataset.employee, period_start: fromEl.value, period_end: toEl.value, status: button.dataset.status, note: (document.getElementById("payment-note") as HTMLInputElement).value }) });
+    const data = await response.json();
+    document.getElementById("payment-message")!.textContent = response.ok ? "Estado de pago guardado." : data.error ?? "Error al guardar.";
+    if (response.ok) await loadReport();
+  });
+  document.getElementById("csv")!.addEventListener("click", () => {
+    const lines: unknown[][] = [
+      ["Resumen por trabajador", "", "", "", ""],
+      ["Trabajador", "Cargo", "Días asistidos", "Turnos", "Horas del periodo"],
+      ...summaries.map((r) => [r.employee.full_name, r.employee.role, r.days, r.shifts, r.hours.toFixed(2)]),
+      [],
+      ["Detalle de turnos"],
+      ["Trabajador", "Cargo", "Entrada (Lima)", "Salida (Lima)", "Horas del turno", "Origen"],
+      ...report.shifts.map((s: any) => [s.employee?.full_name, s.employee?.role, limaText(s.clock_in), limaText(s.clock_out), Number(s.hours).toFixed(2), s.source === "admin_correction" ? "Corregido" : "PIN · dispositivo"]),
+    ];
+    const csv = "\uFEFF" + lines.map((line) => line.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(";")).join("\r\n");
+    const link = document.createElement("a"); link.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" })); link.download = `asistencia-${fromEl.value}-${toEl.value}.csv`; link.click(); URL.revokeObjectURL(link.href);
+  });
+  document.getElementById("print")!.addEventListener("click", () => window.print());
+</script>
+
+<style>
+  @reference "../../styles/global.css";
+  .preset, .secondary-button { @apply rounded-xl border border-[#873620]/25 px-4 py-2 text-sm font-bold text-[#873620] transition hover:bg-[#873620]/5; }
+  .field-label { @apply block text-sm font-semibold text-stone-700; }
+  .field-input { @apply mt-1 w-full rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-sm font-normal outline-none focus:border-[#873620] focus:ring-2 focus:ring-[#873620]/20; }
+  .data-table { @apply w-full min-w-[42rem] border-collapse text-left text-sm; }
+  .data-table th { @apply border-b border-stone-300 px-3 py-3 text-xs font-bold uppercase tracking-wide text-stone-600; }
+  .data-table td { @apply border-b border-stone-200 px-3 py-3 align-top; }
+  @media print { :global(body) { background: white !important; } :global(header), .preset, .secondary-button, #filters, #presets, #payment-note, .payment-toggle, .edit-shift { display: none !important; } :global(main) { max-width: none; padding: 0; } section { break-inside: avoid; box-shadow: none; } }
+</style>
