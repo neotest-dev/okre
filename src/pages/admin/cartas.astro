@@ -1,0 +1,272 @@
+---
+import AdminShell from "../../components/AdminShell.astro";
+import { getAdmin } from "../../lib/admin";
+export const prerender = false;
+Astro.response.headers.set("Cache-Control", "no-store");
+const auth = await getAdmin(Astro.cookies, Astro.request);
+if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fcartas");
+---
+
+<AdminShell title="Cartas del QR" adminName={auth.admin.full_name}>
+  <div class="space-y-6">
+    <section class="rounded-2xl border border-[#873620]/10 bg-[#f8f3ed] p-5 shadow-sm sm:p-6">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div><h2 class="font-display text-xl font-semibold text-[#873620]">Carta que ven tus clientes</h2>
+          <p class="mt-1 text-sm text-stone-600">El QR mantiene el mismo enlace. Solo una carta está activa a la vez; los cambios en borrador no aparecen hasta que pulses publicar.</p></div>
+        <span id="active-label" class="rounded-full bg-stone-200 px-3 py-1.5 text-xs font-bold text-stone-700">Cargando…</span>
+      </div>
+      <p id="menu-message" class="mt-3 text-sm font-semibold" role="status" aria-live="polite"></p>
+      <div id="menu-list" class="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3"><p class="text-sm text-stone-500">Cargando cartas…</p></div>
+    </section>
+
+    <section class="rounded-2xl border border-[#873620]/10 bg-[#f8f3ed] p-5 shadow-sm sm:p-6">
+      <h2 class="font-display text-xl font-semibold text-[#873620]">Crear un borrador</h2>
+      <p class="mt-1 text-sm text-stone-600">Importa la carta JSON actual una sola vez, o copia cualquier carta guardada para preparar una variante.</p>
+      <form id="create-form" class="mt-4 grid gap-3 sm:grid-cols-[1fr_1fr_auto]">
+        <label class="field-label">Nombre para identificarla<input id="new-title" class="field-input" maxlength="120" value="Carta de noche" required /></label>
+        <label class="field-label">Empezar desde<select id="source-menu" class="field-input"><option value="json">Carta actual (respaldo JSON)</option></select></label>
+        <button class="min-h-11 self-end rounded-xl bg-[#873620] px-5 font-bold text-white">Crear borrador</button>
+      </form>
+    </section>
+
+    <section id="editor-section" class="hidden space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#f8f3ed] p-4 shadow-sm">
+        <div><p id="selected-status" class="text-xs font-bold uppercase tracking-wide text-stone-500"></p><p class="text-sm text-stone-600">Edita nombres, precios, descripciones, categorías y orden. El panel derecho es una vista previa cálida como la carta pública.</p></div>
+        <div class="flex flex-wrap gap-2"><button id="duplicate-menu" type="button" class="secondary-button">Crear copia editable</button><button id="save-menu" type="button" class="secondary-button">Guardar borrador</button><button id="publish-menu" type="button" class="primary-button">Publicar en el QR</button></div>
+      </div>
+      <div id="editor-message" class="min-h-5 text-sm font-semibold" role="status"></div>
+      <div class="grid items-start gap-5 xl:grid-cols-2">
+        <div class="rounded-2xl bg-[#f8f3ed] p-4 shadow-sm sm:p-5">
+          <label class="field-label">Nombre de esta carta<input id="edit-title" class="field-input" maxlength="120" /></label>
+          <div class="mt-4 flex flex-wrap items-center justify-between gap-2"><h2 class="font-display text-lg font-semibold text-[#873620]">Secciones y productos</h2><button id="add-category" type="button" class="secondary-button">+ Categoría</button></div>
+          <div id="category-editor" class="mt-3 space-y-3"></div>
+        </div>
+        <div class="rounded-2xl bg-[#f8f3ed] p-4 shadow-sm sm:sticky sm:top-4 sm:p-5">
+          <div class="mb-3 flex items-end justify-between gap-2"><div><p class="text-xs font-bold uppercase tracking-wider text-stone-500">Vista previa</p><h2 class="font-display text-lg font-semibold text-[#873620]">Así se verá la carta</h2></div><span id="preview-name" class="text-xs text-stone-500"></span></div>
+          <div id="menu-preview" class="menu-preview max-h-[75vh] overflow-y-auto rounded-r-xl p-5 shadow-inner"></div>
+        </div>
+      </div>
+    </section>
+  </div>
+</AdminShell>
+
+<script>
+  type EditableItem = { nombre: string; descripcion?: string; precio?: number; variantes?: { etiqueta: string; precio: number }[] };
+  type EditableCategory = { titulo: string; pagina: number; oculta?: boolean; subtitulo?: string; entradas?: string[]; columnas?: string[]; platos: EditableItem[] };
+  type MenuVersion = { id: string; title: string; menu_data: EditableCategory[]; is_active: boolean; created_at: string; updated_at: string };
+
+  const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
+  const editorSection = document.getElementById("editor-section")!;
+  const cardsEl = document.getElementById("menu-list")!;
+  const sourceEl = document.getElementById("source-menu") as HTMLSelectElement;
+  const categoryEditor = document.getElementById("category-editor")!;
+  const preview = document.getElementById("menu-preview")!;
+  const message = document.getElementById("menu-message")!;
+  const editMessage = document.getElementById("editor-message")!;
+  let versions: MenuVersion[] = [];
+  let selected: MenuVersion | null = null;
+  let draft: EditableCategory[] = [];
+
+  function renderVersions() {
+    const active = versions.find((v) => v.is_active);
+    document.getElementById("active-label")!.textContent = active ? `En el QR ahora: ${active.title}` : "Respaldo JSON en el QR";
+    cardsEl.innerHTML = versions.map((v) => `<button type="button" class="menu-card ${v.id === selected?.id ? "menu-card-selected" : ""}" data-id="${esc(v.id)}"><span class="flex items-center justify-between gap-2"><b>${esc(v.title)}</b><span class="badge ${v.is_active ? "badge-active" : "badge-draft"}">${v.is_active ? "Activa en QR" : "Borrador"}</span></span><small class="mt-1 block text-left text-stone-500">Actualizada ${new Intl.DateTimeFormat("es-PE", { dateStyle: "short", timeStyle: "short" }).format(new Date(v.updated_at))}</small></button>`).join("") || '<p class="text-sm text-stone-500">Aún no hay cartas guardadas. La carta JSON actual sigue apareciendo en el QR.</p>';
+    sourceEl.innerHTML = '<option value="json">Carta actual (respaldo JSON)</option>' + versions.map((v) => `<option value="${esc(v.id)}">Copiar: ${esc(v.title)}${v.is_active ? " · activa" : ""}</option>`).join("");
+  }
+
+  function renderCardsEditor() {
+    if (!selected) { editorSection.classList.add("hidden"); return; }
+    editorSection.classList.remove("hidden");
+    const active = selected.is_active;
+    (document.getElementById("selected-status")!).textContent = active ? "ACTIVA EN EL QR · SOLO LECTURA" : "BORRADOR · TODAVÍA NO VISIBLE PARA CLIENTES";
+    (document.getElementById("edit-title") as HTMLInputElement).value = selected.title;
+    (document.getElementById("save-menu") as HTMLButtonElement).disabled = active;
+    (document.getElementById("publish-menu") as HTMLButtonElement).disabled = active;
+    (document.getElementById("duplicate-menu") as HTMLButtonElement).classList.toggle("hidden", !active);
+    categoryEditor.innerHTML = draft.map((category, ci) => `
+      <details class="category-card" open>
+        <summary class="flex cursor-pointer items-center justify-between gap-2 font-semibold text-[#873620]"><span>${esc(category.titulo || `Categoría ${ci + 1}`)}${category.oculta ? " · oculta" : ""}</span><span class="text-xs text-stone-500">Página ${category.pagina}</span></summary>
+        <div class="mt-3 space-y-3 border-t border-stone-200 pt-3">
+          <div class="grid gap-2 sm:grid-cols-[1fr_6rem_auto]">
+            <label class="field-label">Categoría<input class="field-input" data-c="${ci}" data-f="titulo" value="${esc(category.titulo)}" ${active ? "disabled" : ""}></label>
+            <label class="field-label">Página<input class="field-input" type="number" min="1" data-c="${ci}" data-f="pagina" value="${category.pagina}" ${active ? "disabled" : ""}></label>
+            <div class="flex items-end gap-1"><button type="button" class="mini-button" data-a="cup" data-c="${ci}" ${active ? "disabled" : ""}>↑</button><button type="button" class="mini-button" data-a="cdown" data-c="${ci}" ${active ? "disabled" : ""}>↓</button><button type="button" class="mini-button mini-danger" data-a="cdel" data-c="${ci}" ${active ? "disabled" : ""}>Quitar</button></div>
+          </div>
+          <label class="field-label block">Subtítulo<input class="field-input" data-c="${ci}" data-f="subtitulo" value="${esc(category.subtitulo ?? "")}" ${active ? "disabled" : ""}></label>
+          <label class="field-label block">Columnas de precio, separadas por coma<input class="field-input" data-c="${ci}" data-f="columnas" value="${esc((category.columnas ?? []).join(", "))}" placeholder="Vaso, 1 litro" ${active ? "disabled" : ""}></label>
+          <label class="flex items-center gap-2 text-sm font-medium"><input type="checkbox" data-c="${ci}" data-f="oculta" ${category.oculta ? "checked" : ""} ${active ? "disabled" : ""}> Ocultar esta categoría</label>
+          <label class="field-label block">Entradas opcionales, separadas por coma<input class="field-input" data-c="${ci}" data-f="entradas" value="${esc((category.entradas ?? []).join(", "))}" placeholder="Sopa, tequeños" ${active ? "disabled" : ""}></label>
+          <div class="space-y-2">${category.platos.map((item, pi) => `
+            <div class="item-card" data-c="${ci}" data-p="${pi}">
+              <div class="grid gap-2 sm:grid-cols-[1fr_7rem_auto]">
+                <label class="field-label">Producto<input class="field-input" data-c="${ci}" data-p="${pi}" data-f="nombre" value="${esc(item.nombre)}" ${active ? "disabled" : ""}></label>
+                ${item.variantes?.length ? `<div class="flex flex-wrap gap-1">${item.variantes.map((variant, vi) => `<label class="field-label min-w-28 flex-1">Opción<input class="field-input" data-c="${ci}" data-p="${pi}" data-v="${vi}" data-f="vetiqueta" value="${esc(variant.etiqueta)}" ${active ? "disabled" : ""}><span class="mt-1 flex items-center rounded-lg border border-stone-300 bg-white px-2"><span>S/</span><input class="w-full min-w-0 bg-transparent px-1 py-2 text-sm outline-none" type="number" min="0" step="0.5" data-c="${ci}" data-p="${pi}" data-v="${vi}" data-f="vprecio" value="${variant.precio}" ${active ? "disabled" : ""}></span></label>`).join("")}</div>` : `<label class="field-label">Precio<input class="field-input" type="number" min="0" step="0.5" data-c="${ci}" data-p="${pi}" data-f="precio" value="${item.precio ?? ""}" ${active ? "disabled" : ""}></label>`}
+                <div class="flex items-end gap-1"><button type="button" class="mini-button" data-a="pup" data-c="${ci}" data-p="${pi}" ${active ? "disabled" : ""}>↑</button><button type="button" class="mini-button" data-a="pdown" data-c="${ci}" data-p="${pi}" ${active ? "disabled" : ""}>↓</button><button type="button" class="mini-button mini-danger" data-a="pdel" data-c="${ci}" data-p="${pi}" ${active ? "disabled" : ""}>Quitar</button></div>
+              </div>
+              <label class="field-label mt-2 block">Descripción<textarea class="field-input" rows="2" data-c="${ci}" data-p="${pi}" data-f="descripcion" ${active ? "disabled" : ""}>${esc(item.descripcion ?? "")}</textarea></label>
+              ${!active ? `<div class="mt-2 flex flex-wrap gap-2">${item.variantes?.length ? `<button type="button" class="text-xs font-semibold text-[#873620] underline" data-a="single" data-c="${ci}" data-p="${pi}">Usar un solo precio</button><button type="button" class="text-xs font-semibold text-[#873620] underline" data-a="vadd" data-c="${ci}" data-p="${pi}">+ Variante</button>` : `<button type="button" class="text-xs font-semibold text-[#873620] underline" data-a="vmulti" data-c="${ci}" data-p="${pi}">Usar varios precios</button>`}</div>` : ""}
+            </div>`).join("")}</div>
+          <button type="button" class="secondary-button text-sm" data-a="padd" data-c="${ci}" ${active ? "disabled" : ""}>+ Agregar producto</button>
+        </div>
+      </details>`).join("");
+    renderPreview();
+  }
+
+  function renderPreview() {
+    const title = (document.getElementById("edit-title") as HTMLInputElement).value || selected?.title || "Carta";
+    document.getElementById("preview-name")!.textContent = title;
+    preview.innerHTML = draft.filter((c) => !c.oculta).map((c) => `
+      <section class="preview-category"><header><h3>${esc(c.titulo)}</h3>${c.subtitulo ? `<p>${esc(c.subtitulo)}</p>` : ""}</header>
+      ${c.entradas?.length ? `<div class="preview-starters"><b>ENTRADAS</b><ul>${c.entradas.map((e) => `<li>› ${esc(e)}.</li>`).join("")}</ul></div>` : ""}
+      ${c.columnas?.length ? `<div class="preview-columns">${c.columnas.map((col) => `<b>${esc(col)}</b>`).join("")}</div>` : ""}
+      <ul>${c.platos.map((p) => `<li><div class="preview-row"><b>${esc(p.nombre)}</b><span></span>${p.variantes?.length ? p.variantes.map((v) => `<strong>${esc(v.etiqueta)} ${Number(v.precio).toFixed(2)}</strong>`).join("<br>") : p.precio !== undefined ? `<strong>${Number(p.precio).toFixed(2)}</strong>` : ""}</div>${p.descripcion ? `<small>${esc(p.descripcion)}</small>` : ""}</li>`).join("")}</ul></section>`).join("") || '<p class="text-center text-sm">Agrega una categoría para ver la carta.</p>';
+  }
+
+  function updatePreviewField(input: HTMLInputElement | HTMLTextAreaElement) {
+    if (input.dataset.f === undefined) return;
+    const ci = Number(input.dataset.c), c = draft[ci], pi = input.dataset.p === undefined ? undefined : Number(input.dataset.p);
+    if (!c) return;
+    const f = input.dataset.f;
+    const value = input.type === "checkbox" ? (input as HTMLInputElement).checked : input.value;
+    if (pi === undefined) {
+      if (f === "pagina") c.pagina = Number(value) || 1;
+      else if (f === "oculta") c.oculta = Boolean(value);
+      else if (f === "columnas" || f === "entradas") c[f] = String(value).split(",").map((s) => s.trim()).filter(Boolean);
+      else c.titulo = String(value);
+    } else {
+      const p = c.platos[pi];
+      if (!p) return;
+      if (f === "precio") { if (input.value === "") delete p.precio; else p.precio = Number(input.value); }
+      else if (f === "vprecio") p.variantes![Number(input.dataset.v)].precio = Number(input.value) || 0;
+      else if (f === "vetiqueta") p.variantes![Number(input.dataset.v)].etiqueta = String(value);
+      else if (f === "descripcion") p.descripcion = String(value);
+      else p.nombre = String(value);
+    }
+    renderPreview();
+  }
+
+  async function loadVersions(keepId = selected?.id) {
+    const response = await fetch("/api/admin/menus", { cache: "no-store" });
+    const data = await response.json();
+    if (!response.ok) { message.textContent = data.error ?? "No se pudieron cargar las cartas."; return; }
+    versions = data.menus;
+    selected = versions.find((v) => v.id === keepId) ?? null;
+    draft = selected ? structuredClone(selected.menu_data) : [];
+    renderVersions();
+    renderCardsEditor();
+  }
+  await loadVersions();
+
+  cardsEl.addEventListener("click", (event) => {
+    const button = (event.target as HTMLElement).closest<HTMLButtonElement>("[data-id]");
+    if (!button) return;
+    selected = versions.find((v) => v.id === button.dataset.id) ?? null;
+    draft = selected ? structuredClone(selected.menu_data) : [];
+    editMessage.textContent = "";
+    renderVersions(); renderCardsEditor();
+    editorSection.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+  document.getElementById("create-form")!.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const title = (document.getElementById("new-title") as HTMLInputElement).value.trim();
+    const source = sourceEl.value;
+    const response = await fetch("/api/admin/menus", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, ...(source === "json" ? { source: "json" } : { source_id: source }) }) });
+    const data = await response.json();
+    if (!response.ok) { message.textContent = data.error ?? "No se pudo crear el borrador."; return; }
+    message.textContent = `Borrador “${data.menu.title}” creado. La carta activa sigue igual.`;
+    (document.getElementById("new-title") as HTMLInputElement).value = `${data.menu.title} · copia`;
+    await loadVersions(data.menu.id);
+    editorSection.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+
+  categoryEditor.addEventListener("input", (event) => {
+    const input = event.target as HTMLInputElement | HTMLTextAreaElement;
+    updatePreviewField(input);
+  });
+  (document.getElementById("edit-title") as HTMLInputElement).addEventListener("input", renderPreview);
+  categoryEditor.addEventListener("click", (event) => {
+    const button = (event.target as HTMLElement).closest<HTMLButtonElement>("[data-a]");
+    if (!button || !selected || selected.is_active) return;
+    const ci = Number(button.dataset.c), pi = button.dataset.p === undefined ? -1 : Number(button.dataset.p), c = draft[ci], p = c?.platos[pi];
+    switch (button.dataset.a) {
+      case "cdel": if (confirm(`¿Quitar la categoría “${c.titulo}” del borrador?`)) draft.splice(ci, 1); break;
+      case "cup": if (ci > 0) [draft[ci - 1], draft[ci]] = [draft[ci], draft[ci - 1]]; break;
+      case "cdown": if (ci < draft.length - 1) [draft[ci + 1], draft[ci]] = [draft[ci], draft[ci + 1]]; break;
+      case "padd": c.platos.push({ nombre: "Nuevo producto", descripcion: "", precio: 0 }); break;
+      case "pdel": if (confirm(`¿Quitar “${p.nombre}” del borrador?`)) c.platos.splice(pi, 1); break;
+      case "pup": if (pi > 0) [c.platos[pi - 1], c.platos[pi]] = [c.platos[pi], c.platos[pi - 1]]; break;
+      case "pdown": if (pi < c.platos.length - 1) [c.platos[pi + 1], c.platos[pi]] = [c.platos[pi], c.platos[pi + 1]]; break;
+      case "vmulti": p.variantes = [{ etiqueta: "Personal", precio: Number(p.precio ?? 0) }]; delete p.precio; break;
+      case "vadd": p.variantes!.push({ etiqueta: "Nueva variante", precio: 0 }); break;
+      case "single": p.precio = Number(p.variantes?.[0]?.precio ?? 0); delete p.variantes; break;
+    }
+    renderCardsEditor(); renderVersions();
+  });
+  document.getElementById("add-category")!.addEventListener("click", () => {
+    if (!selected || selected.is_active) return;
+    draft.push({ titulo: "Nueva categoría", pagina: Math.max(1, ...draft.map((c) => Number(c.pagina) || 1)), subtitulo: "", columnas: [], platos: [] });
+    renderCardsEditor(); renderVersions();
+  });
+  document.getElementById("save-menu")!.addEventListener("click", async () => {
+    if (!selected || selected.is_active) return;
+    const title = (document.getElementById("edit-title") as HTMLInputElement).value.trim();
+    const response = await fetch(`/api/admin/menus/${encodeURIComponent(selected.id)}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, menu_data: draft }) });
+    const data = await response.json();
+    editMessage.textContent = response.ok ? "Borrador guardado. Aún no cambia la carta del QR." : data.error ?? "No se pudo guardar.";
+    editMessage.className = `min-h-5 text-sm font-semibold ${response.ok ? "text-green-800" : "text-red-700"}`;
+    if (response.ok) await loadVersions(data.menu.id);
+  });
+  document.getElementById("publish-menu")!.addEventListener("click", async () => {
+    if (!selected || selected.is_active) return;
+    if (!confirm(`¿Publicar “${(document.getElementById("edit-title") as HTMLInputElement).value}” en el QR? Reemplazará la carta actualmente visible.`)) return;
+    editMessage.textContent = "Publicando…";
+    const response = await fetch(`/api/admin/menus/${encodeURIComponent(selected.id)}`, { method: "POST" });
+    const data = await response.json();
+    editMessage.textContent = response.ok ? "Carta publicada en el QR. El enlace no cambió." : data.error ?? "No se pudo publicar.";
+    editMessage.className = `min-h-5 text-sm font-semibold ${response.ok ? "text-green-800" : "text-red-700"}`;
+    if (response.ok) await loadVersions(data.menu.id);
+  });
+  document.getElementById("duplicate-menu")!.addEventListener("click", async () => {
+    if (!selected || !selected.is_active) return;
+    const title = prompt("Nombre para el nuevo borrador:", `${selected.title} · copia`);
+    if (!title?.trim()) return;
+    const response = await fetch("/api/admin/menus", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, source_id: selected.id }) });
+    const data = await response.json();
+    if (!response.ok) { editMessage.textContent = data.error ?? "No se pudo duplicar."; return; }
+    await loadVersions(data.menu.id);
+    editMessage.textContent = "Copia editable creada. La carta activa sigue igual.";
+  });
+</script>
+
+<style>
+  @reference "../../styles/global.css";
+  .field-label { @apply block text-sm font-semibold text-stone-700; }
+  .field-input { @apply mt-1 w-full rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-sm font-normal outline-none focus:border-[#873620] focus:ring-2 focus:ring-[#873620]/20 disabled:bg-stone-100; }
+  .menu-card { @apply rounded-xl border border-stone-200 bg-white p-3 text-left transition hover:border-[#873620]/50; }
+  .menu-card-selected { @apply border-[#873620] ring-2 ring-[#873620]/15; }
+  .badge { @apply rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide; }
+  .badge-active { @apply bg-green-100 text-green-800; }
+  .badge-draft { @apply bg-amber-100 text-amber-900; }
+  .secondary-button { @apply rounded-xl border border-[#873620]/25 px-4 py-2.5 text-sm font-bold text-[#873620] transition hover:bg-[#873620]/5 disabled:cursor-not-allowed disabled:opacity-45; }
+  .primary-button { @apply rounded-xl bg-[#873620] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#6f2b19] disabled:cursor-not-allowed disabled:opacity-45; }
+  .category-card { @apply rounded-xl border border-stone-200 bg-white p-3; }
+  .item-card { @apply rounded-xl border border-stone-200 bg-[#fcfaf7] p-3; }
+  .mini-button { @apply rounded-lg bg-stone-100 px-2.5 py-2 text-xs font-bold text-stone-700 hover:bg-stone-200 disabled:opacity-40; }
+  .mini-danger { @apply text-red-700; }
+  .menu-preview { background-color: #ad9a89; color: #1c1917; }
+  .preview-category { @apply relative mb-5; }
+  .preview-category header { @apply mb-2 border-b border-stone-800/70 pb-2; }
+  .preview-category h3 { @apply font-display text-2xl font-semibold uppercase tracking-wide; }
+  .preview-category header p { @apply text-xs text-stone-800; }
+  .preview-category ul { @apply divide-y divide-stone-800/15; }
+  .preview-category li { @apply py-2; }
+  .preview-row { @apply flex items-baseline gap-2 text-sm; }
+  .preview-row b { @apply uppercase; }
+  .preview-row > span { @apply mb-1 flex-1 border-b border-dashed border-stone-800/60; }
+  .preview-row strong { @apply text-right font-bold tabular-nums; }
+  .preview-category small { @apply text-[11px] leading-snug text-stone-800; }
+  .preview-starters { @apply mb-3 flex items-center gap-2 border-b border-stone-800/70 pb-2; }
+  .preview-starters b { @apply text-xl font-bold; }
+  .preview-starters ul { @apply flex-1 text-lg leading-tight; }
+  .preview-columns { @apply mb-1 flex justify-end gap-4 text-xs; }
+</style>

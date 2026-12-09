@@ -34,6 +34,7 @@ const guardarMenu = {
 export default defineConfig({
   adapter: vercel(),
   vite: {
+    ssr: { noExternal: [/^@supabase\//] },
     plugins: [tailwindcss(), guardarMenu]
   }
 });

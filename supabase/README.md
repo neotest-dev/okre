@@ -1,8 +1,10 @@
 # Configuración del sistema de asistencia OKRE
 
-La carta original continúa en `/` y se genera estáticamente. Las páginas y API
-de asistencia/administración se ejecutan en funciones de Vercel mediante el
-adaptador oficial de Astro. No se ha aplicado ninguna migración a Supabase.
+El QR conserva la misma ruta pública `/` y el mismo diseño. La página muestra
+la única carta activa en Supabase; si todavía no hay una carta activa o Supabase
+no responde, continúa mostrando `src/data/menu.json` como respaldo. Las páginas
+y API de asistencia/administración se ejecutan en funciones de Vercel mediante
+el adaptador oficial de Astro. No se ha aplicado ninguna migración a Supabase.
 
 ## 1. Variables de entorno
 
@@ -24,10 +26,12 @@ administrativas y valida la cookie revocable del kiosco antes de aceptar un PIN.
 ## 2. Crear las tablas (manual, una sola vez)
 
 1. En Supabase abre **SQL Editor → New query**.
-2. Copia y ejecuta el contenido de
-   `supabase/migrations/202612090001_attendance_mvp.sql`.
-3. Comprueba que termina sin errores. Esta migración crea las tablas, índices,
-   RLS, permisos y funciones transaccionales. No crea usuarios ni datos demo.
+2. Copia y ejecuta, en este orden, las migraciones:
+   - `supabase/migrations/202612090001_attendance_mvp.sql`
+   - `supabase/migrations/202612090002_menu_versions.sql`
+3. Comprueba que ambas terminan sin errores. La primera crea asistencia y
+   administradores; la segunda agrega versiones de carta, selección activa,
+   RLS, permisos y publicación transaccional. No crean usuarios ni datos demo.
 
 No ejecutes la migración si no has revisado primero el SQL. La aplicación no la
 ejecuta automáticamente.
@@ -43,7 +47,26 @@ ejecuta automáticamente.
 
 Solo los usuarios incluidos en `admin_users` pueden entrar al panel.
 
-## 4. Autorizar caja y crear personal
+## 4. Gestionar la carta del QR
+
+1. Entra a `/admin/cartas`.
+2. Crea un borrador con **Carta actual (respaldo JSON)** para importar sin
+   modificar el `menu.json` que ya tienes. Ponle un nombre, por ejemplo
+   `Carta de noche`.
+3. La carta activa todavía no cambia. Selecciona el borrador para abrir el
+   editor visual; puedes cambiar categorías, productos, descripciones, precios,
+   variantes, orden y visibilidad. La vista previa se parece a la carta pública.
+4. Pulsa **Guardar borrador** para guardar sin mostrarlo a los clientes.
+5. Pulsa **Publicar en el QR** para que esa carta sea la única visible en `/`.
+   La carta anterior queda guardada y puedes seleccionarla más adelante.
+6. Para preparar el menú de la mañana, copia la carta que prefieras, edita el
+   borrador y publícalo cuando quieras cambiar el QR. El enlace y el código QR
+   no cambian.
+
+Antes de importar/publicar una carta en Supabase, `/` sigue mostrando exactamente
+el JSON de respaldo. El JSON no se sobrescribe al crear o editar borradores.
+
+## 5. Autorizar caja y crear personal
 
 1. Abre `/asistencia` en la tablet o computadora de caja. Si aún no está
    autorizada, pulsa **Ingresar como administrador**.
@@ -63,7 +86,7 @@ Solo los usuarios incluidos en `admin_users` pueden entrar al panel.
 El dashboard en `/admin` permite revocar un kiosco. Reportes, correcciones con
 motivo, CSV, impresión y estado de pago por periodo están en `/admin/reportes`.
 
-## 5. Probar localmente
+## 6. Probar localmente
 
 ```powershell
 pnpm install
@@ -83,13 +106,13 @@ pnpm exec astro check
 pnpm build
 ```
 
-## 6. Configurar Vercel
+## 7. Configurar Vercel
 
 En **Vercel → Project → Settings → Environment Variables**, agrega las tres
 variables anteriores. Marca Production y Preview si quieres probar ambas; la
 Secret key debe quedar como variable secreta del entorno server. Luego ejecuta
-un redeploy desde Vercel. La página `/` permanece prerenderizada y no consulta
-Supabase, por lo que la URL QR existente no cambia.
+un redeploy desde Vercel. La página `/` conserva su ruta y diseño; al publicar
+una carta nueva, el QR existente empieza a mostrarla sin cambiar su URL.
 
 No se requieren cambios de DNS, QR ni migración de framework. Las migraciones
 SQL deben ejecutarse manualmente en Supabase; ni el build ni el despliegue las

@@ -2,7 +2,31 @@
 import Layout from "../layouts/Layout.astro";
 import MenuSection from "../components/MenuSection.astro";
 import LogoIcon from "../components/LogoIcon.astro";
-import { menu, bookPages } from "../data/menu";
+import { menu as fallbackMenu, normalizeMenu, pagesForMenu } from "../data/menu";
+import { createDatabaseClient } from "../lib/supabase";
+
+export const prerender = false;
+Astro.response.headers.set("Cache-Control", "no-store");
+
+let menu = fallbackMenu;
+let bookPages = pagesForMenu(menu);
+try {
+  const { data: activeMenu, error } = await createDatabaseClient()
+    .from("menu_versions")
+    .select("title, menu_data")
+    .eq("is_active", true)
+    .maybeSingle();
+  if (!error && activeMenu) {
+    const selectedMenu = normalizeMenu(activeMenu.menu_data);
+    const selectedPages = pagesForMenu(selectedMenu);
+    if (selectedPages.length) {
+      menu = selectedMenu;
+      bookPages = selectedPages;
+    }
+  }
+} catch {
+  // Keep serving the existing JSON card if Supabase is not configured or down.
+}
 
 const byId = Object.fromEntries(menu.map((c) => [c.id, c]));
 const total = bookPages.length + 2; // cover + menu pages + back cover

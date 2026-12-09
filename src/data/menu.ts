@@ -1,8 +1,4 @@
-/**
- * Los datos del menú viven en `menu.json`.
- * Se editan desde el panel:  http://localhost:4321/admin  (solo en tu PC).
- * NO pongas platos aquí: este archivo solo lee menu.json.
- */
+/** `menu.json` se conserva como respaldo y carta inicial importable. */
 import data from "./menu.json";
 
 export interface MenuItem {
@@ -26,35 +22,41 @@ export interface MenuCategory {
 const slug = (s: string) =>
   s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
 
-const ids = new Map<string, number>();
+export function normalizeMenu(source: unknown): MenuCategory[] {
+  if (!Array.isArray(source)) return [];
+  const ids = new Map<string, number>();
+  return source.filter((c: any) => c && typeof c === "object" && Array.isArray(c.platos)).map((c: any) => {
+    const baseId = slug(String(c.titulo ?? "Categoría"));
+    const count = (ids.get(baseId) ?? 0) + 1;
+    ids.set(baseId, count);
+    return {
+      id: count === 1 ? baseId : `${baseId}-${count}`,
+      title: c.titulo === "Carta (Almuerzo)" ? "Carta" : String(c.titulo ?? "Categoría"),
+      subtitle: c.subtitulo || undefined,
+      starters: c.entradas?.length ? c.entradas : undefined,
+      columns: c.columnas?.length ? c.columnas : undefined,
+      page: Number(c.pagina) || 1,
+      hidden: !!c.oculta,
+      items: c.platos.map((p: any) => ({
+        name: String(p.nombre ?? ""),
+        description: p.descripcion || undefined,
+        price: p.precio === undefined || p.precio === null || p.precio === "" ? undefined : Number(p.precio),
+        variants: p.variantes?.length
+          ? p.variantes.map((x: any) => ({ label: String(x.etiqueta ?? ""), price: Number(x.precio) }))
+          : undefined,
+      })),
+    };
+  });
+}
 
-export const menu: MenuCategory[] = (data as any[]).map((c) => {
-  const baseId = slug(c.titulo);
-  const count = (ids.get(baseId) ?? 0) + 1;
-  ids.set(baseId, count);
+export function pagesForMenu(items: MenuCategory[]) {
+  const visible = items.filter((c) => !c.hidden && c.items.length > 0);
+  const pages = [...new Set(visible.map((c) => c.page))].sort((a, b) => a - b);
+  return pages.map((page) => visible.filter((c) => c.page === page).map((c) => c.id));
+}
 
-  return {
-    id: count === 1 ? baseId : `${baseId}-${count}`,
-    title: c.titulo === "Carta (Almuerzo)" ? "Carta" : c.titulo,
-    subtitle: c.subtitulo || undefined,
-    starters: c.entradas?.length ? c.entradas : undefined,
-    columns: c.columnas?.length ? c.columnas : undefined,
-    page: Number(c.pagina) || 1,
-    hidden: !!c.oculta,
-    items: c.platos.map((p: any) => ({
-      name: p.nombre,
-      description: p.descripcion || undefined,
-      price: p.precio === undefined || p.precio === null || p.precio === "" ? undefined : Number(p.precio),
-      variants: p.variantes?.length
-        ? p.variantes.map((x: any) => ({ label: x.etiqueta, price: Number(x.precio) }))
-        : undefined,
-    })),
-  };
-});
+export const menu = normalizeMenu(data);
 
 export const formatPrice = (n: number) => n.toFixed(2);
 
-const visibles = menu.filter((c) => !c.hidden && c.items.length > 0);
-const paginas = [...new Set(visibles.map((c) => c.page))].sort((a, b) => a - b);
-
-export const bookPages: string[][] = paginas.map((p) => visibles.filter((c) => c.page === p).map((c) => c.id));
+export const bookPages: string[][] = pagesForMenu(menu);
