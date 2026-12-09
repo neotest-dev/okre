@@ -88,7 +88,10 @@
       { "nombre": "Papas fritas (porción)", "descripcion": "", "precio": 13 },
       { "nombre": "Ensalada (porción)", "descripcion": "", "precio": 12 },
       { "nombre": "Plátano frito (porción)", "descripcion": "", "precio": 4 },
-      { "nombre": "Huevo frito", "descripcion": "", "precio": 2 }
+      { "nombre": "Huevo frito", "descripcion": "", "precio": 2 },
+      { "nombre": "Sopa extra", "descripcion": "", "precio": 4 },
+      { "nombre": "Tequeños extra", "descripcion": "", "precio": 4 },
+      { "nombre": "Huancaína extra", "descripcion": "", "precio": 4 }
     ]
   }
 ]
