@@ -29,9 +29,11 @@ administrativas y valida la cookie revocable del kiosco antes de aceptar un PIN.
 2. Copia y ejecuta, en este orden, las migraciones:
    - `supabase/migrations/202612090001_attendance_mvp.sql`
    - `supabase/migrations/202612090002_menu_versions.sql`
-3. Comprueba que ambas terminan sin errores. La primera crea asistencia y
-   administradores; la segunda agrega versiones de carta, selección activa,
-   RLS, permisos y publicación transaccional. No crean usuarios ni datos demo.
+   - `supabase/migrations/202612090003_delete_menu_draft.sql`
+3. Comprueba que terminan sin errores. La primera crea asistencia y
+   administradores; la segunda agrega versiones de carta y publicación; la
+   tercera habilita eliminar borradores con registro de auditoría. No crean
+   usuarios ni datos demo.
 
 No ejecutes la migración si no has revisado primero el SQL. La aplicación no la
 ejecuta automáticamente.
@@ -62,6 +64,8 @@ Solo los usuarios incluidos en `admin_users` pueden entrar al panel.
 6. Para preparar el menú de la mañana, copia la carta que prefieras, edita el
    borrador y publícalo cuando quieras cambiar el QR. El enlace y el código QR
    no cambian.
+7. Los borradores que no quieras conservar se eliminan con **Eliminar** en su
+   tarjeta; la carta que esté activa no se puede borrar.
 
 Antes de importar/publicar una carta en Supabase, `/` sigue mostrando exactamente
 el JSON de respaldo. El JSON no se sobrescribe al crear o editar borradores.

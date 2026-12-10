@@ -1,5 +1,6 @@
 ---
 import AdminShell from "../../components/AdminShell.astro";
+import LogoIcon from "../../components/LogoIcon.astro";
 import { getAdmin } from "../../lib/admin";
 export const prerender = false;
 Astro.response.headers.set("Cache-Control", "no-store");
@@ -8,43 +9,75 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fcartas");
 ---
 
 <AdminShell title="Cartas del QR" adminName={auth.admin.full_name}>
-  <div class="space-y-6">
-    <section class="rounded-2xl border border-[#873620]/10 bg-[#f8f3ed] p-5 shadow-sm sm:p-6">
-      <div class="flex flex-wrap items-start justify-between gap-3">
-        <div><h2 class="font-display text-xl font-semibold text-[#873620]">Carta que ven tus clientes</h2>
-          <p class="mt-1 text-sm text-stone-600">El QR mantiene el mismo enlace. Solo una carta está activa a la vez; los cambios en borrador no aparecen hasta que pulses publicar.</p></div>
-        <span id="active-label" class="rounded-full bg-stone-200 px-3 py-1.5 text-xs font-bold text-stone-700">Cargando…</span>
+  <div class="cartas-management space-y-6">
+    <section class="rounded-3xl border border-[#873620]/10 bg-[#f8f3ed] p-5 shadow-sm sm:p-7">
+      <div class="mb-5 flex items-start gap-3">
+        <span class="section-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>
+        <div><p class="text-xs font-bold uppercase tracking-[.18em] text-[#873620]/65">Nueva versión</p><h2 class="mt-1 font-display text-xl font-semibold text-[#873620]">Crear un borrador</h2><p class="mt-1 text-sm text-stone-600">Empieza desde el JSON actual o duplica una carta guardada. El QR no cambia hasta que la publiques.</p></div>
       </div>
-      <p id="menu-message" class="mt-3 text-sm font-semibold" role="status" aria-live="polite"></p>
-      <div id="menu-list" class="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3"><p class="text-sm text-stone-500">Cargando cartas…</p></div>
-    </section>
-
-    <section class="rounded-2xl border border-[#873620]/10 bg-[#f8f3ed] p-5 shadow-sm sm:p-6">
-      <h2 class="font-display text-xl font-semibold text-[#873620]">Crear un borrador</h2>
-      <p class="mt-1 text-sm text-stone-600">Importa la carta JSON actual una sola vez, o copia cualquier carta guardada para preparar una variante.</p>
-      <form id="create-form" class="mt-4 grid gap-3 sm:grid-cols-[1fr_1fr_auto]">
-        <label class="field-label">Nombre para identificarla<input id="new-title" class="field-input" maxlength="120" value="Carta de noche" required /></label>
-        <label class="field-label">Empezar desde<select id="source-menu" class="field-input"><option value="json">Carta actual (respaldo JSON)</option></select></label>
-        <button class="min-h-11 self-end rounded-xl bg-[#873620] px-5 font-bold text-white">Crear borrador</button>
+      <form id="create-form" class="grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+        <label class="field-label">Nombre de la carta<input id="new-title" class="field-input mt-1" maxlength="120" value="Carta de noche" required /></label>
+        <label class="field-label">Copiar contenido de<select id="source-menu" class="field-input mt-1"><option value="json">Carta actual (JSON)</option></select></label>
+        <button class="primary-button min-h-11 justify-center"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Crear borrador</span></button>
       </form>
     </section>
 
-    <section id="editor-section" class="hidden space-y-4">
-      <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#f8f3ed] p-4 shadow-sm">
-        <div><p id="selected-status" class="text-xs font-bold uppercase tracking-wide text-stone-500"></p><p class="text-sm text-stone-600">Edita nombres, precios, descripciones, categorías y orden. El panel derecho es una vista previa cálida como la carta pública.</p></div>
-        <div class="flex flex-wrap gap-2"><button id="duplicate-menu" type="button" class="secondary-button">Crear copia editable</button><button id="save-menu" type="button" class="secondary-button">Guardar borrador</button><button id="publish-menu" type="button" class="primary-button">Publicar en el QR</button></div>
+    <section class="rounded-3xl border border-[#873620]/10 bg-[#f8f3ed] p-5 shadow-sm sm:p-7">
+      <div class="flex flex-wrap items-start justify-between gap-4">
+        <div class="flex max-w-2xl items-start gap-3">
+          <span class="section-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 11h8M8 15h5"/></svg></span>
+          <div><p class="text-xs font-bold uppercase tracking-[.18em] text-[#873620]/65">Tus cartas guardadas</p><h2 class="mt-1 font-display text-2xl font-semibold text-[#873620]">Selecciona una carta</h2><p class="mt-2 text-sm leading-relaxed text-stone-600">Escoge un borrador para editarlo, duplicarlo o eliminarlo. La carta activa es la que aparece en el mismo QR.</p></div>
+        </div>
+        <p id="active-label" class="inline-flex items-center gap-2 rounded-full bg-stone-200 px-3 py-2 text-xs font-bold text-stone-700"><span class="size-2 rounded-full bg-stone-400"></span>Cargando carta activa…</p>
       </div>
-      <div id="editor-message" class="min-h-5 text-sm font-semibold" role="status"></div>
-      <div class="grid items-start gap-5 xl:grid-cols-2">
-        <div class="rounded-2xl bg-[#f8f3ed] p-4 shadow-sm sm:p-5">
-          <label class="field-label">Nombre de esta carta<input id="edit-title" class="field-input" maxlength="120" /></label>
-          <div class="mt-4 flex flex-wrap items-center justify-between gap-2"><h2 class="font-display text-lg font-semibold text-[#873620]">Secciones y productos</h2><button id="add-category" type="button" class="secondary-button">+ Categoría</button></div>
-          <div id="category-editor" class="mt-3 space-y-3"></div>
+      <div class="mt-5 max-w-xl rounded-2xl border border-stone-200 bg-white/70 p-4">
+        <label for="version-select" class="field-label">Abrir carta guardada</label>
+        <select id="version-select" class="field-input mt-1"><option value="">Cargando cartas…</option></select>
+      </div>
+      <p id="menu-message" class="mt-4 min-h-5 text-sm font-semibold" role="status" aria-live="polite"></p>
+      <div id="menu-list" class="mt-2 grid gap-4 sm:grid-cols-2 xl:grid-cols-2"><p class="text-sm text-stone-500">Cargando cartas…</p></div>
+    </section>
+
+    <template>
+      <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+        <div><p class="text-xs font-bold uppercase tracking-[.18em] text-[#873620]/65">Nueva versión</p><h2 class="mt-1 font-display text-xl font-semibold text-[#873620]">Crear un borrador</h2>
+          <p class="mt-1 text-sm text-stone-600">Empieza desde el JSON actual o duplica una carta guardada. No cambiará el QR hasta publicarla.</p></div>
+        <form id="create-form" class="grid w-full gap-3 sm:grid-cols-[1fr_1fr_auto] lg:max-w-4xl">
+          <label class="field-label">Nombre de la carta<input id="new-title" class="field-input mt-1" maxlength="120" value="Carta de noche" required /></label>
+          <label class="field-label">Copiar contenido de<select id="source-menu" class="field-input mt-1"><option value="json">Carta actual (JSON)</option></select></label>
+          <button class="primary-button self-end">Crear borrador</button>
+        </form>
+      </div>
+    </template>
+
+    <section id="editor-section" class="hidden space-y-4">
+      <div class="flex flex-col gap-4 rounded-3xl border border-[#873620]/10 bg-[#f8f3ed] p-5 shadow-sm lg:flex-row lg:items-center lg:justify-between">
+        <div class="min-w-0 flex-1"><span id="selected-status" class="status-pill"></span><label class="field-label mt-2 block">Nombre de la carta<input id="selected-title-input" class="field-input mt-1 max-w-xl text-base font-semibold" maxlength="120"></label><p id="selected-help" class="mt-1 text-sm text-stone-600"></p></div>
+        <div class="flex shrink-0 flex-wrap gap-2">
+          <button id="duplicate-menu" type="button" class="secondary-button"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg><span>Duplicar</span></button>
+          <button id="delete-menu" type="button" class="danger-button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m5 5v6m4-6v6"/></svg><span>Eliminar borrador</span></button>
+          <button id="save-menu" type="button" class="secondary-button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg><span>Guardar cambios</span></button>
+          <button id="publish-menu" type="button" class="primary-button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3m0 0L7 8m5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg><span>Publicar en el QR</span></button>
         </div>
-        <div class="rounded-2xl bg-[#f8f3ed] p-4 shadow-sm sm:sticky sm:top-4 sm:p-5">
-          <div class="mb-3 flex items-end justify-between gap-2"><div><p class="text-xs font-bold uppercase tracking-wider text-stone-500">Vista previa</p><h2 class="font-display text-lg font-semibold text-[#873620]">Así se verá la carta</h2></div><span id="preview-name" class="text-xs text-stone-500"></span></div>
-          <div id="menu-preview" class="menu-preview max-h-[75vh] overflow-y-auto rounded-r-xl p-5 shadow-inner"></div>
-        </div>
+      </div>
+      <div id="editor-message" class="min-h-5 px-1 text-sm font-semibold" role="status" aria-live="polite"></div>
+
+      <div class="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(22rem,.9fr)]">
+        <section class="min-w-0 rounded-3xl border border-[#873620]/10 bg-[#f8f3ed] p-4 shadow-sm sm:p-6">
+          <div class="mb-5 flex items-center justify-between gap-3"><div><p class="text-xs font-bold uppercase tracking-[.16em] text-[#873620]/60">Editor de carta</p><h3 class="font-display text-lg font-semibold text-[#873620]">Sección seleccionada</h3></div><button id="add-category" type="button" class="secondary-button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Categoría</span></button></div>
+          <label for="category-select" class="field-label">Elige la categoría que deseas editar</label>
+          <select id="category-select" class="field-input mt-1 text-base font-semibold"><option>Selecciona una carta</option></select>
+          <div id="category-editor" class="mt-4"></div>
+        </section>
+
+        <section class="min-w-0 rounded-3xl border border-[#873620]/10 bg-[#f8f3ed] p-4 shadow-sm sm:sticky sm:top-4 sm:p-6">
+          <div class="mb-4 flex flex-wrap items-end justify-between gap-3"><div><p class="text-xs font-bold uppercase tracking-[.16em] text-[#873620]/60">Vista previa</p><h3 class="font-display text-lg font-semibold text-[#873620]">Así se verá en el QR</h3><p id="preview-name" class="mt-0.5 max-w-64 truncate text-xs text-stone-500"></p></div><label class="field-label w-36">Página<select id="preview-page" class="field-input mt-1"></select></label></div>
+          <div class="preview-book relative mx-auto max-h-[78vh] min-h-[34rem] max-w-md overflow-hidden rounded-r-xl shadow-xl">
+            <LogoIcon class="pointer-events-none absolute left-1/2 top-1/2 z-0 w-[82%] -translate-x-1/2 -translate-y-1/2 text-[#873620] opacity-[.10]" />
+            <div id="menu-preview" class="relative z-10 h-full max-h-[78vh] min-h-[34rem] overflow-y-auto rounded-r-xl px-5 pb-20 pt-6 text-stone-900"></div>
+            <div class="pointer-events-none absolute inset-y-0 left-0 z-20 w-5 rounded-l-sm bg-gradient-to-r from-black/25 to-transparent"></div>
+          </div>
+        </section>
       </div>
     </section>
   </div>
@@ -59,6 +92,8 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fcartas");
   const editorSection = document.getElementById("editor-section")!;
   const cardsEl = document.getElementById("menu-list")!;
   const sourceEl = document.getElementById("source-menu") as HTMLSelectElement;
+  const versionSelect = document.getElementById("version-select") as HTMLSelectElement;
+  const categorySelect = document.getElementById("category-select") as HTMLSelectElement;
   const categoryEditor = document.getElementById("category-editor")!;
   const preview = document.getElementById("menu-preview")!;
   const message = document.getElementById("menu-message")!;
@@ -66,207 +101,343 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fcartas");
   let versions: MenuVersion[] = [];
   let selected: MenuVersion | null = null;
   let draft: EditableCategory[] = [];
+  let draftTitle = "";
+  let selectedCategoryIndex = 0;
+  let previewPage = 1;
+  let dirty = false;
+
+  const announce = (target: HTMLElement, text: string, ok = true) => {
+    target.textContent = text;
+    target.className = `mt-2 min-h-5 text-sm font-semibold ${ok ? "text-green-800" : "text-red-700"}`;
+  };
+  const icon = (name: string) => {
+    const shapes: Record<string, string> = {
+      eye: '<path d="M2.1 12s3.6-7 9.9-7 9.9 7 9.9 7-3.6 7-9.9 7-9.9-7-9.9-7Z"/><circle cx="12" cy="12" r="3"/>',
+      edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z"/>',
+      copy: '<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>',
+      trash: '<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="m19 6-1 14H6L5 6"/><path d="M10 11v5m4-5v5"/>',
+      plus: '<path d="M12 5v14M5 12h14"/>',
+      check: '<path d="m5 12 4 4L19 6"/>',
+    };
+    return `<svg class="lucide-icon" width="16" height="16" style="width:16px;height:16px;flex:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${shapes[name] ?? ""}</svg>`;
+  };
+  const selectedCategory = () => draft[selectedCategoryIndex] ?? null;
 
   function renderVersions() {
     const active = versions.find((v) => v.is_active);
-    document.getElementById("active-label")!.textContent = active ? `En el QR ahora: ${active.title}` : "Respaldo JSON en el QR";
-    cardsEl.innerHTML = versions.map((v) => `<button type="button" class="menu-card ${v.id === selected?.id ? "menu-card-selected" : ""}" data-id="${esc(v.id)}"><span class="flex items-center justify-between gap-2"><b>${esc(v.title)}</b><span class="badge ${v.is_active ? "badge-active" : "badge-draft"}">${v.is_active ? "Activa en QR" : "Borrador"}</span></span><small class="mt-1 block text-left text-stone-500">Actualizada ${new Intl.DateTimeFormat("es-PE", { dateStyle: "short", timeStyle: "short" }).format(new Date(v.updated_at))}</small></button>`).join("") || '<p class="text-sm text-stone-500">Aún no hay cartas guardadas. La carta JSON actual sigue apareciendo en el QR.</p>';
-    sourceEl.innerHTML = '<option value="json">Carta actual (respaldo JSON)</option>' + versions.map((v) => `<option value="${esc(v.id)}">Copiar: ${esc(v.title)}${v.is_active ? " · activa" : ""}</option>`).join("");
+    const orderedVersions = [...versions].sort((a, b) => Number(b.is_active) - Number(a.is_active)
+      || new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime());
+    const activeBadge = document.getElementById("active-label")!;
+    activeBadge.innerHTML = active
+      ? `<span class="size-2 rounded-full bg-green-600"></span>En el QR: ${esc(active.title)}`
+      : '<span class="size-2 rounded-full bg-amber-500"></span>En el QR: respaldo JSON';
+    versionSelect.innerHTML = '<option value="">Elige una carta guardada…</option>' + orderedVersions.map((v) => `<option value="${esc(v.id)}" ${v.id === selected?.id ? "selected" : ""}>${esc(v.title)}${v.is_active ? " · ACTIVA EN QR" : " · Borrador"}</option>`).join("");
+    cardsEl.innerHTML = orderedVersions.map((v) => `<article class="version-card ${v.is_active ? "version-card-active" : ""}">
+      <div class="flex items-start gap-3"><span class="version-icon ${v.is_active ? "version-icon-active" : ""}">${icon(v.is_active ? "check" : "copy")}</span><div class="min-w-0 flex-1"><div class="flex flex-wrap items-center gap-2"><h3 class="min-w-0 flex-1 truncate font-display text-base font-semibold text-stone-900">${esc(v.title)}</h3><span class="status-pill ${v.is_active ? "status-active" : "status-draft"}">${v.is_active ? "Activa en QR" : "Borrador"}</span></div><p class="mt-1 text-xs text-stone-500">${v.menu_data.length} categorías · actualizada ${new Intl.DateTimeFormat("es-PE", { dateStyle: "short", timeStyle: "short" }).format(new Date(v.updated_at))}</p></div></div>
+      <div class="card-actions mt-4"><button type="button" class="card-action card-action-main" data-action="edit" data-id="${esc(v.id)}">${icon(v.is_active ? "eye" : "edit")}<span>${v.is_active ? "Ver carta" : "Editar"}</span></button><button type="button" class="card-action" data-action="duplicate" data-id="${esc(v.id)}">${icon("copy")}<span>Duplicar</span></button>${v.is_active ? `<span class="card-current">${icon("check")}<span>En el QR</span></span>` : `<button type="button" class="card-action card-action-danger" data-action="delete" data-id="${esc(v.id)}">${icon("trash")}<span>Eliminar</span></button>`}</div>
+    </article>`).join("") || '<p class="empty-state">Aún no hay cartas guardadas. El QR sigue mostrando el JSON actual.</p>';
+    sourceEl.innerHTML = '<option value="json">JSON actual (sin alterar)</option>' + versions.map((v) => `<option value="${esc(v.id)}">${esc(v.title)}${v.is_active ? " · activa" : ""}</option>`).join("");
   }
 
-  function renderCardsEditor() {
+  function loadSelected(version: MenuVersion | null) {
+    selected = version;
+    draft = version ? structuredClone(version.menu_data) : [];
+    draftTitle = version?.title ?? "";
+    selectedCategoryIndex = 0;
+    previewPage = draft.find((c) => !c.oculta)?.pagina ?? 1;
+    dirty = false;
+    editMessage.textContent = "";
+    renderVersions();
+    renderEditor();
+  }
+
+  function renderEditor() {
     if (!selected) { editorSection.classList.add("hidden"); return; }
     editorSection.classList.remove("hidden");
     const active = selected.is_active;
-    (document.getElementById("selected-status")!).textContent = active ? "ACTIVA EN EL QR · SOLO LECTURA" : "BORRADOR · TODAVÍA NO VISIBLE PARA CLIENTES";
-    (document.getElementById("edit-title") as HTMLInputElement).value = selected.title;
+    const category = selectedCategory();
+    (document.getElementById("selected-status")!).textContent = active ? "ACTIVA EN EL QR · SOLO LECTURA" : "BORRADOR · LOS CLIENTES AÚN NO LO VEN";
+    (document.getElementById("selected-status")!).className = `status-pill ${active ? "status-active" : "status-draft"}`;
+    const titleInput = document.getElementById("selected-title-input") as HTMLInputElement;
+    titleInput.value = draftTitle;
+    titleInput.disabled = active;
+    (document.getElementById("selected-help")!).textContent = active
+      ? "La carta publicada se protege de cambios accidentales. Duplícala para editar una nueva versión."
+      : "Selecciona una categoría, modifica sus productos y guarda el borrador antes de publicarlo.";
     (document.getElementById("save-menu") as HTMLButtonElement).disabled = active;
     (document.getElementById("publish-menu") as HTMLButtonElement).disabled = active;
-    (document.getElementById("duplicate-menu") as HTMLButtonElement).classList.toggle("hidden", !active);
-    categoryEditor.innerHTML = draft.map((category, ci) => `
-      <details class="category-card" open>
-        <summary class="flex cursor-pointer items-center justify-between gap-2 font-semibold text-[#873620]"><span>${esc(category.titulo || `Categoría ${ci + 1}`)}${category.oculta ? " · oculta" : ""}</span><span class="text-xs text-stone-500">Página ${category.pagina}</span></summary>
-        <div class="mt-3 space-y-3 border-t border-stone-200 pt-3">
-          <div class="grid gap-2 sm:grid-cols-[1fr_6rem_auto]">
-            <label class="field-label">Categoría<input class="field-input" data-c="${ci}" data-f="titulo" value="${esc(category.titulo)}" ${active ? "disabled" : ""}></label>
-            <label class="field-label">Página<input class="field-input" type="number" min="1" data-c="${ci}" data-f="pagina" value="${category.pagina}" ${active ? "disabled" : ""}></label>
-            <div class="flex items-end gap-1"><button type="button" class="mini-button" data-a="cup" data-c="${ci}" ${active ? "disabled" : ""}>↑</button><button type="button" class="mini-button" data-a="cdown" data-c="${ci}" ${active ? "disabled" : ""}>↓</button><button type="button" class="mini-button mini-danger" data-a="cdel" data-c="${ci}" ${active ? "disabled" : ""}>Quitar</button></div>
-          </div>
-          <label class="field-label block">Subtítulo<input class="field-input" data-c="${ci}" data-f="subtitulo" value="${esc(category.subtitulo ?? "")}" ${active ? "disabled" : ""}></label>
-          <label class="field-label block">Columnas de precio, separadas por coma<input class="field-input" data-c="${ci}" data-f="columnas" value="${esc((category.columnas ?? []).join(", "))}" placeholder="Vaso, 1 litro" ${active ? "disabled" : ""}></label>
-          <label class="flex items-center gap-2 text-sm font-medium"><input type="checkbox" data-c="${ci}" data-f="oculta" ${category.oculta ? "checked" : ""} ${active ? "disabled" : ""}> Ocultar esta categoría</label>
-          <label class="field-label block">Entradas opcionales, separadas por coma<input class="field-input" data-c="${ci}" data-f="entradas" value="${esc((category.entradas ?? []).join(", "))}" placeholder="Sopa, tequeños" ${active ? "disabled" : ""}></label>
-          <div class="space-y-2">${category.platos.map((item, pi) => `
-            <div class="item-card" data-c="${ci}" data-p="${pi}">
-              <div class="grid gap-2 sm:grid-cols-[1fr_7rem_auto]">
-                <label class="field-label">Producto<input class="field-input" data-c="${ci}" data-p="${pi}" data-f="nombre" value="${esc(item.nombre)}" ${active ? "disabled" : ""}></label>
-                ${item.variantes?.length ? `<div class="flex flex-wrap gap-1">${item.variantes.map((variant, vi) => `<label class="field-label min-w-28 flex-1">Opción<input class="field-input" data-c="${ci}" data-p="${pi}" data-v="${vi}" data-f="vetiqueta" value="${esc(variant.etiqueta)}" ${active ? "disabled" : ""}><span class="mt-1 flex items-center rounded-lg border border-stone-300 bg-white px-2"><span>S/</span><input class="w-full min-w-0 bg-transparent px-1 py-2 text-sm outline-none" type="number" min="0" step="0.5" data-c="${ci}" data-p="${pi}" data-v="${vi}" data-f="vprecio" value="${variant.precio}" ${active ? "disabled" : ""}></span></label>`).join("")}</div>` : `<label class="field-label">Precio<input class="field-input" type="number" min="0" step="0.5" data-c="${ci}" data-p="${pi}" data-f="precio" value="${item.precio ?? ""}" ${active ? "disabled" : ""}></label>`}
-                <div class="flex items-end gap-1"><button type="button" class="mini-button" data-a="pup" data-c="${ci}" data-p="${pi}" ${active ? "disabled" : ""}>↑</button><button type="button" class="mini-button" data-a="pdown" data-c="${ci}" data-p="${pi}" ${active ? "disabled" : ""}>↓</button><button type="button" class="mini-button mini-danger" data-a="pdel" data-c="${ci}" data-p="${pi}" ${active ? "disabled" : ""}>Quitar</button></div>
-              </div>
-              <label class="field-label mt-2 block">Descripción<textarea class="field-input" rows="2" data-c="${ci}" data-p="${pi}" data-f="descripcion" ${active ? "disabled" : ""}>${esc(item.descripcion ?? "")}</textarea></label>
-              ${!active ? `<div class="mt-2 flex flex-wrap gap-2">${item.variantes?.length ? `<button type="button" class="text-xs font-semibold text-[#873620] underline" data-a="single" data-c="${ci}" data-p="${pi}">Usar un solo precio</button><button type="button" class="text-xs font-semibold text-[#873620] underline" data-a="vadd" data-c="${ci}" data-p="${pi}">+ Variante</button>` : `<button type="button" class="text-xs font-semibold text-[#873620] underline" data-a="vmulti" data-c="${ci}" data-p="${pi}">Usar varios precios</button>`}</div>` : ""}
-            </div>`).join("")}</div>
-          <button type="button" class="secondary-button text-sm" data-a="padd" data-c="${ci}" ${active ? "disabled" : ""}>+ Agregar producto</button>
+    (document.getElementById("delete-menu") as HTMLButtonElement).disabled = active;
+
+    categorySelect.innerHTML = draft.map((c, i) => `<option value="${i}" ${i === selectedCategoryIndex ? "selected" : ""}>${i + 1}. ${esc(c.titulo || "Categoría sin nombre")}${c.oculta ? " · oculta" : ""}</option>`).join("");
+    if (!draft.length) {
+      categoryEditor.innerHTML = '<div class="empty-state">Esta carta todavía no tiene secciones. Usa “+ Categoría” para comenzar.</div>';
+      renderPreview();
+      return;
+    }
+    if (!category) selectedCategoryIndex = 0;
+    const c = selectedCategory()!;
+    categoryEditor.innerHTML = `
+      <div class="category-editor-card">
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-stone-200 pb-3">
+          <div><p class="text-xs font-bold uppercase tracking-wide text-stone-500">Categoría ${selectedCategoryIndex + 1} de ${draft.length}</p><h4 class="font-display text-lg font-semibold text-[#873620]">${esc(c.titulo || "Nueva categoría")}</h4></div>
+          <div class="flex gap-1"><button type="button" class="mini-button" data-a="cup" title="Subir categoría" ${active ? "disabled" : ""}>↑</button><button type="button" class="mini-button" data-a="cdown" title="Bajar categoría" ${active ? "disabled" : ""}>↓</button><button type="button" class="mini-button mini-danger" data-a="cdel" ${active ? "disabled" : ""}>Eliminar sección</button></div>
         </div>
-      </details>`).join("");
+        <div class="grid gap-3 sm:grid-cols-[minmax(0,1fr)_7rem]">
+          <label class="field-label">Nombre de la categoría<input class="field-input" data-f="titulo" value="${esc(c.titulo)}" ${active ? "disabled" : ""}></label>
+          <label class="field-label">Página del libro<input class="field-input" type="number" min="1" data-f="pagina" value="${c.pagina}" ${active ? "disabled" : ""}></label>
+        </div>
+        <label class="field-label mt-3 block">Subtítulo o nota<input class="field-input" data-f="subtitulo" value="${esc(c.subtitulo ?? "")}" placeholder="Nota debajo del título" ${active ? "disabled" : ""}></label>
+        <label class="field-label mt-3 block">Entradas opcionales, separadas por coma<input class="field-input" data-f="entradas" value="${esc((c.entradas ?? []).join(", "))}" placeholder="Sopa, tequeños" ${active ? "disabled" : ""}></label>
+        <label class="field-label mt-3 block">Columnas de precio, separadas por coma<input class="field-input" data-f="columnas" value="${esc((c.columnas ?? []).join(", "))}" placeholder="Vaso, 1 litro" ${active ? "disabled" : ""}></label>
+        <label class="mt-3 flex items-center gap-2 text-sm font-semibold text-stone-700"><input type="checkbox" class="size-4 accent-[#873620]" data-f="oculta" ${c.oculta ? "checked" : ""} ${active ? "disabled" : ""}> Ocultar categoría del QR</label>
+      </div>
+      <div class="mt-5 flex flex-wrap items-center justify-between gap-2"><div><p class="text-xs font-bold uppercase tracking-wide text-stone-500">Contenido</p><h4 class="font-display text-lg font-semibold text-[#873620]">Productos de esta sección</h4></div><button type="button" class="secondary-button" data-a="padd" ${active ? "disabled" : ""}>+ Producto</button></div>
+      <div class="mt-3 space-y-3">${c.platos.map((item, pi) => `
+        <article class="product-editor-card">
+          <div class="grid min-w-0 gap-3 sm:grid-cols-[minmax(0,1fr)_8rem_auto] sm:items-end">
+            <label class="field-label min-w-0">Producto<input class="field-input" data-p="${pi}" data-f="nombre" value="${esc(item.nombre)}" ${active ? "disabled" : ""}></label>
+            ${item.variantes?.length ? `<span class="pb-2 text-xs font-semibold text-stone-500">${item.variantes.length} precios</span>` : `<label class="field-label">Precio (S/)<input class="field-input" type="number" min="0" step="0.5" data-p="${pi}" data-f="precio" value="${item.precio ?? ""}" ${active ? "disabled" : ""}></label>`}
+            <div class="flex gap-1"><button type="button" class="mini-button" data-a="pup" data-p="${pi}" title="Subir" ${active ? "disabled" : ""}>↑</button><button type="button" class="mini-button" data-a="pdown" data-p="${pi}" title="Bajar" ${active ? "disabled" : ""}>↓</button><button type="button" class="mini-button mini-danger" data-a="pdel" data-p="${pi}" ${active ? "disabled" : ""}>Quitar</button></div>
+          </div>
+          ${item.variantes?.length ? `<div class="mt-3 grid gap-2 sm:grid-cols-2">${item.variantes.map((variant, vi) => `<div class="variant-row"><label class="field-label min-w-0 flex-1">Opción<input class="field-input" data-p="${pi}" data-v="${vi}" data-f="vetiqueta" value="${esc(variant.etiqueta)}" ${active ? "disabled" : ""}></label><label class="field-label w-28">Precio S/<input class="field-input" type="number" min="0" step="0.5" data-p="${pi}" data-v="${vi}" data-f="vprecio" value="${variant.precio}" ${active ? "disabled" : ""}></label><button type="button" class="mini-button mini-danger self-end" data-a="vdel" data-p="${pi}" data-v="${vi}" ${active ? "disabled" : ""} aria-label="Quitar opción">×</button></div>`).join("")}</div>` : ""}
+          <label class="field-label mt-3 block">Descripción<textarea class="field-input" rows="2" data-p="${pi}" data-f="descripcion" ${active ? "disabled" : ""}>${esc(item.descripcion ?? "")}</textarea></label>
+          ${!active ? `<div class="mt-3 flex flex-wrap gap-3">${item.variantes?.length ? `<button type="button" class="text-xs font-semibold text-[#873620] underline" data-a="vadd" data-p="${pi}">+ Añadir opción de precio</button><button type="button" class="text-xs font-semibold text-stone-600 underline" data-a="single" data-p="${pi}">Convertir a precio único</button>` : `<button type="button" class="text-xs font-semibold text-[#873620] underline" data-a="vmulti" data-p="${pi}">Este producto tiene varias opciones/precios</button>`}</div>` : ""}
+        </article>`).join("") || '<p class="empty-state">No hay productos en esta categoría. Usa “+ Producto” para añadir uno.</p>'}</div>`;
     renderPreview();
   }
 
   function renderPreview() {
-    const title = (document.getElementById("edit-title") as HTMLInputElement).value || selected?.title || "Carta";
-    document.getElementById("preview-name")!.textContent = title;
-    preview.innerHTML = draft.filter((c) => !c.oculta).map((c) => `
-      <section class="preview-category"><header><h3>${esc(c.titulo)}</h3>${c.subtitulo ? `<p>${esc(c.subtitulo)}</p>` : ""}</header>
-      ${c.entradas?.length ? `<div class="preview-starters"><b>ENTRADAS</b><ul>${c.entradas.map((e) => `<li>› ${esc(e)}.</li>`).join("")}</ul></div>` : ""}
-      ${c.columnas?.length ? `<div class="preview-columns">${c.columnas.map((col) => `<b>${esc(col)}</b>`).join("")}</div>` : ""}
-      <ul>${c.platos.map((p) => `<li><div class="preview-row"><b>${esc(p.nombre)}</b><span></span>${p.variantes?.length ? p.variantes.map((v) => `<strong>${esc(v.etiqueta)} ${Number(v.precio).toFixed(2)}</strong>`).join("<br>") : p.precio !== undefined ? `<strong>${Number(p.precio).toFixed(2)}</strong>` : ""}</div>${p.descripcion ? `<small>${esc(p.descripcion)}</small>` : ""}</li>`).join("")}</ul></section>`).join("") || '<p class="text-center text-sm">Agrega una categoría para ver la carta.</p>';
+    if (!selected) return;
+    const pageSelect = document.getElementById("preview-page") as HTMLSelectElement;
+    document.getElementById("preview-name")!.textContent = draftTitle || selected.title;
+    const pages = [...new Set(draft.filter((item) => !item.oculta).map((item) => item.pagina))].sort((a, b) => a - b);
+    if (pages.length && !pages.includes(previewPage)) previewPage = pages[0];
+    pageSelect.innerHTML = pages.map((page) => `<option value="${page}">${page === previewPage ? "✓ " : ""}Página ${page}</option>`).join("");
+    pageSelect.value = String(previewPage);
+    pageSelect.disabled = pages.length < 2 || selected.is_active;
+    preview.innerHTML = draft.filter((c) => !c.oculta && c.pagina === previewPage).map((c) => `
+      <section class="mb-6">
+        ${c.entradas?.length ? `<div class="mb-3 flex items-center gap-2 border-b border-stone-800/70 pb-3"><h2 class="shrink-0 text-2xl font-bold uppercase leading-none sm:text-3xl">Entradas</h2><ul class="min-w-0 flex-1 text-lg leading-tight sm:text-2xl">${c.entradas.map((e) => `<li class="flex items-start gap-1.5"><span class="font-bold">›</span><span>${esc(e)}.</span></li>`).join("")}</ul></div>` : ""}
+        <header class="mb-3 border-b border-stone-800/70 pb-2"><h2 class="font-display text-3xl font-semibold uppercase tracking-wide">${esc(c.titulo)}</h2>${c.subtitulo ? `<p class="text-sm text-stone-800">${esc(c.subtitulo)}</p>` : ""}</header>
+        ${c.columnas?.length ? `<div class="mb-1 flex justify-end gap-6 pr-1 text-xs font-semibold uppercase text-stone-800">${c.columnas.map((col) => `<span class="w-14 text-right">${esc(col)}</span>`).join("")}</div>` : ""}
+        <ul class="divide-y divide-stone-800/15">${c.platos.map((item) => `<li class="py-3"><div class="flex items-baseline gap-2"><h3 class="font-semibold uppercase leading-snug">${esc(item.nombre)}</h3><span class="mb-1 flex-1 border-b border-dashed border-stone-800/50"></span>${item.precio !== undefined ? `<span class="font-bold tabular-nums">${Number(item.precio).toFixed(2)}</span>` : ""}${item.variantes?.length && !c.columnas?.length ? `<span class="flex shrink-0 flex-col text-right font-bold tabular-nums whitespace-nowrap">${item.variantes.map((v) => `<span><span class="mr-2 text-xs font-normal">${esc(v.etiqueta)}</span>${Number(v.precio).toFixed(2)}</span>`).join("")}</span>` : ""}${item.variantes?.length && c.columnas?.length ? `<span class="flex gap-6 font-bold tabular-nums">${item.variantes.map((v) => `<span class="w-14 text-right">${Number(v.precio).toFixed(2)}</span>`).join("")}</span>` : ""}</div>${item.descripcion ? `<p class="mt-0.5 max-w-[85%] text-xs leading-snug text-stone-800">${esc(item.descripcion)}</p>` : ""}</li>`).join("")}</ul>
+      </section>`).join("") || '<p class="p-5 text-center text-sm">No hay secciones visibles en esta carta.</p>';
   }
 
-  function updatePreviewField(input: HTMLInputElement | HTMLTextAreaElement) {
-    if (input.dataset.f === undefined) return;
-    const ci = Number(input.dataset.c), c = draft[ci], pi = input.dataset.p === undefined ? undefined : Number(input.dataset.p);
-    if (!c) return;
-    const f = input.dataset.f;
-    const value = input.type === "checkbox" ? (input as HTMLInputElement).checked : input.value;
-    if (pi === undefined) {
-      if (f === "pagina") c.pagina = Number(value) || 1;
-      else if (f === "oculta") c.oculta = Boolean(value);
-      else if (f === "columnas" || f === "entradas") c[f] = String(value).split(",").map((s) => s.trim()).filter(Boolean);
-      else c.titulo = String(value);
-    } else {
-      const p = c.platos[pi];
-      if (!p) return;
-      if (f === "precio") { if (input.value === "") delete p.precio; else p.precio = Number(input.value); }
-      else if (f === "vprecio") p.variantes![Number(input.dataset.v)].precio = Number(input.value) || 0;
-      else if (f === "vetiqueta") p.variantes![Number(input.dataset.v)].etiqueta = String(value);
-      else if (f === "descripcion") p.descripcion = String(value);
-      else p.nombre = String(value);
-    }
-    renderPreview();
+  function markDirty() {
+    if (!selected || selected.is_active) return;
+    dirty = true;
+    const status = document.getElementById("selected-status")!;
+    status.textContent = "BORRADOR · CAMBIOS SIN GUARDAR";
   }
 
   async function loadVersions(keepId = selected?.id) {
     const response = await fetch("/api/admin/menus", { cache: "no-store" });
     const data = await response.json();
-    if (!response.ok) { message.textContent = data.error ?? "No se pudieron cargar las cartas."; return; }
+    if (!response.ok) { announce(message, data.error ?? "No se pudieron cargar las cartas.", false); return; }
     versions = data.menus;
     selected = versions.find((v) => v.id === keepId) ?? null;
     draft = selected ? structuredClone(selected.menu_data) : [];
+    draftTitle = selected?.title ?? "";
+    dirty = false;
     renderVersions();
-    renderCardsEditor();
+    renderEditor();
   }
-  await loadVersions();
 
-  cardsEl.addEventListener("click", (event) => {
-    const button = (event.target as HTMLElement).closest<HTMLButtonElement>("[data-id]");
+  async function createCopy(title: string, sourceId: string) {
+    const response = await fetch("/api/admin/menus", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, source_id: sourceId }) });
+    const data = await response.json();
+    if (!response.ok) { announce(editMessage, data.error ?? "No se pudo duplicar la carta.", false); return; }
+    announce(editMessage, `Borrador “${data.menu.title}” creado. El QR no cambió.`);
+    await loadVersions(data.menu.id);
+    editorSection.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  async function saveDraft() {
+    if (!selected || selected.is_active) return false;
+    const title = draftTitle.trim() || selected.title;
+    const response = await fetch(`/api/admin/menus/${encodeURIComponent(selected.id)}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, menu_data: draft }) });
+    const data = await response.json();
+    if (!response.ok) { announce(editMessage, data.error ?? "No se pudieron guardar los cambios.", false); return false; }
+    announce(editMessage, "Borrador guardado. Todavía no cambia el QR.");
+    dirty = false;
+    await loadVersions(data.menu.id);
+    return true;
+  }
+
+  async function removeDraft(id: string) {
+    const item = versions.find((v) => v.id === id);
+    if (!item || item.is_active) return;
+    if (!confirm(`¿Eliminar definitivamente el borrador “${item.title}”? Esta acción no se puede deshacer.`)) return;
+    const response = await fetch(`/api/admin/menus/${encodeURIComponent(id)}`, { method: "DELETE" });
+    const data = await response.json();
+    if (!response.ok) { announce(message, data.error ?? "No se pudo eliminar el borrador.", false); return; }
+    if (selected?.id === id) { selected = null; draft = []; editorSection.classList.add("hidden"); }
+    announce(message, `Borrador “${data.deleted.title}” eliminado. La carta activa no cambió.`);
+    await loadVersions();
+  }
+
+  await loadVersions();
+  versionSelect.addEventListener("change", () => {
+    if (dirty && !confirm("Hay cambios sin guardar. ¿Descartarlos y abrir otra carta?")) { versionSelect.value = selected?.id ?? ""; return; }
+    loadSelected(versions.find((v) => v.id === versionSelect.value) ?? null);
+  });
+
+  cardsEl.addEventListener("click", async (event) => {
+    const button = (event.target as HTMLElement).closest<HTMLButtonElement>("button[data-action]");
     if (!button) return;
-    selected = versions.find((v) => v.id === button.dataset.id) ?? null;
-    draft = selected ? structuredClone(selected.menu_data) : [];
-    editMessage.textContent = "";
-    renderVersions(); renderCardsEditor();
+    const item = versions.find((v) => v.id === button.dataset.id);
+    if (!item) return;
+    if (dirty && selected?.id !== item.id && !confirm("Hay cambios sin guardar. ¿Descartarlos y abrir otra carta?")) return;
+    if (button.dataset.action === "delete") { await removeDraft(item.id); return; }
+    if (button.dataset.action === "duplicate") { await createCopy(`${item.title} · copia`, item.id); return; }
+    loadSelected(item);
     editorSection.scrollIntoView({ behavior: "smooth", block: "start" });
   });
+
   document.getElementById("create-form")!.addEventListener("submit", async (event) => {
     event.preventDefault();
     const title = (document.getElementById("new-title") as HTMLInputElement).value.trim();
     const source = sourceEl.value;
     const response = await fetch("/api/admin/menus", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, ...(source === "json" ? { source: "json" } : { source_id: source }) }) });
     const data = await response.json();
-    if (!response.ok) { message.textContent = data.error ?? "No se pudo crear el borrador."; return; }
-    message.textContent = `Borrador “${data.menu.title}” creado. La carta activa sigue igual.`;
+    if (!response.ok) { announce(message, data.error ?? "No se pudo crear el borrador.", false); return; }
+    announce(message, `Borrador “${data.menu.title}” creado. La carta activa sigue igual.`);
     (document.getElementById("new-title") as HTMLInputElement).value = `${data.menu.title} · copia`;
     await loadVersions(data.menu.id);
     editorSection.scrollIntoView({ behavior: "smooth", block: "start" });
   });
 
+  (document.getElementById("selected-title-input") as HTMLInputElement).addEventListener("input", () => {
+    if (!selected || selected.is_active) return;
+    draftTitle = (document.getElementById("selected-title-input") as HTMLInputElement).value;
+    dirty = true;
+    document.getElementById("selected-status")!.textContent = "BORRADOR · CAMBIOS SIN GUARDAR";
+    renderPreview();
+  });
+  categorySelect.addEventListener("change", () => {
+    selectedCategoryIndex = Number(categorySelect.value) || 0;
+    renderEditor();
+  });
+  (document.getElementById("preview-page") as HTMLSelectElement).addEventListener("change", () => {
+    previewPage = Number((document.getElementById("preview-page") as HTMLSelectElement).value) || 1;
+    renderPreview();
+  });
+
   categoryEditor.addEventListener("input", (event) => {
     const input = event.target as HTMLInputElement | HTMLTextAreaElement;
-    updatePreviewField(input);
+    if (!selected || selected.is_active || input.dataset.f === undefined) return;
+    const c = selectedCategory();
+    if (!c) return;
+    const f = input.dataset.f;
+    const value = input.type === "checkbox" ? (input as HTMLInputElement).checked : input.value;
+    const pi = input.dataset.p === undefined ? undefined : Number(input.dataset.p);
+    if (pi === undefined) {
+      if (f === "pagina") c.pagina = Number(value) || 1;
+      else if (f === "oculta") c.oculta = Boolean(value);
+      else if (f === "columnas" || f === "entradas") c[f] = String(value).split(",").map((s) => s.trim()).filter(Boolean);
+      else c[f === "titulo" ? "titulo" : "subtitulo"] = String(value);
+    } else {
+      const item = c.platos[pi];
+      if (!item) return;
+      if (f === "precio") { if (input.value === "") delete item.precio; else item.precio = Number(input.value); }
+      else if (f === "vprecio") item.variantes![Number(input.dataset.v)].precio = Number(input.value) || 0;
+      else if (f === "vetiqueta") item.variantes![Number(input.dataset.v)].etiqueta = String(value);
+      else if (f === "descripcion") item.descripcion = String(value);
+      else item.nombre = String(value);
+    }
+    markDirty();
+    renderPreview();
   });
-  (document.getElementById("edit-title") as HTMLInputElement).addEventListener("input", renderPreview);
+
   categoryEditor.addEventListener("click", (event) => {
     const button = (event.target as HTMLElement).closest<HTMLButtonElement>("[data-a]");
-    if (!button || !selected || selected.is_active) return;
-    const ci = Number(button.dataset.c), pi = button.dataset.p === undefined ? -1 : Number(button.dataset.p), c = draft[ci], p = c?.platos[pi];
+    const c = selectedCategory();
+    if (!button || !selected || selected.is_active || !c) return;
+    const pi = button.dataset.p === undefined ? -1 : Number(button.dataset.p);
+    const vi = button.dataset.v === undefined ? -1 : Number(button.dataset.v);
+    const item = c.platos[pi];
     switch (button.dataset.a) {
-      case "cdel": if (confirm(`¿Quitar la categoría “${c.titulo}” del borrador?`)) draft.splice(ci, 1); break;
-      case "cup": if (ci > 0) [draft[ci - 1], draft[ci]] = [draft[ci], draft[ci - 1]]; break;
-      case "cdown": if (ci < draft.length - 1) [draft[ci + 1], draft[ci]] = [draft[ci], draft[ci + 1]]; break;
+      case "cdel":
+        if (draft.length <= 1) { announce(editMessage, "La carta debe conservar al menos una categoría.", false); return; }
+        if (!confirm(`¿Eliminar la categoría “${c.titulo}” de este borrador?`)) return;
+        draft.splice(selectedCategoryIndex, 1); selectedCategoryIndex = Math.max(0, selectedCategoryIndex - 1); break;
+      case "cup": if (selectedCategoryIndex > 0) { [draft[selectedCategoryIndex - 1], draft[selectedCategoryIndex]] = [draft[selectedCategoryIndex], draft[selectedCategoryIndex - 1]]; selectedCategoryIndex--; } break;
+      case "cdown": if (selectedCategoryIndex < draft.length - 1) { [draft[selectedCategoryIndex + 1], draft[selectedCategoryIndex]] = [draft[selectedCategoryIndex], draft[selectedCategoryIndex + 1]]; selectedCategoryIndex++; } break;
       case "padd": c.platos.push({ nombre: "Nuevo producto", descripcion: "", precio: 0 }); break;
-      case "pdel": if (confirm(`¿Quitar “${p.nombre}” del borrador?`)) c.platos.splice(pi, 1); break;
+      case "pdel": if (confirm(`¿Quitar “${item.nombre}” de la carta?`)) c.platos.splice(pi, 1); else return; break;
       case "pup": if (pi > 0) [c.platos[pi - 1], c.platos[pi]] = [c.platos[pi], c.platos[pi - 1]]; break;
       case "pdown": if (pi < c.platos.length - 1) [c.platos[pi + 1], c.platos[pi]] = [c.platos[pi], c.platos[pi + 1]]; break;
-      case "vmulti": p.variantes = [{ etiqueta: "Personal", precio: Number(p.precio ?? 0) }]; delete p.precio; break;
-      case "vadd": p.variantes!.push({ etiqueta: "Nueva variante", precio: 0 }); break;
-      case "single": p.precio = Number(p.variantes?.[0]?.precio ?? 0); delete p.variantes; break;
+      case "vmulti": item.variantes = [{ etiqueta: "Personal", precio: Number(item.precio ?? 0) }]; delete item.precio; break;
+      case "vadd": item.variantes!.push({ etiqueta: "Nueva opción", precio: 0 }); break;
+      case "vdel":
+        if (item.variantes!.length === 1) { item.precio = item.variantes![0].precio; delete item.variantes; }
+        else item.variantes!.splice(vi, 1);
+        break;
+      case "single": item.precio = Number(item.variantes?.[0]?.precio ?? 0); delete item.variantes; break;
     }
-    renderCardsEditor(); renderVersions();
+    dirty = true;
+    renderEditor();
+    renderVersions();
   });
+
   document.getElementById("add-category")!.addEventListener("click", () => {
     if (!selected || selected.is_active) return;
     draft.push({ titulo: "Nueva categoría", pagina: Math.max(1, ...draft.map((c) => Number(c.pagina) || 1)), subtitulo: "", columnas: [], platos: [] });
-    renderCardsEditor(); renderVersions();
+    selectedCategoryIndex = draft.length - 1;
+    dirty = true;
+    renderEditor(); renderVersions();
   });
-  document.getElementById("save-menu")!.addEventListener("click", async () => {
-    if (!selected || selected.is_active) return;
-    const title = (document.getElementById("edit-title") as HTMLInputElement).value.trim();
-    const response = await fetch(`/api/admin/menus/${encodeURIComponent(selected.id)}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, menu_data: draft }) });
-    const data = await response.json();
-    editMessage.textContent = response.ok ? "Borrador guardado. Aún no cambia la carta del QR." : data.error ?? "No se pudo guardar.";
-    editMessage.className = `min-h-5 text-sm font-semibold ${response.ok ? "text-green-800" : "text-red-700"}`;
-    if (response.ok) await loadVersions(data.menu.id);
-  });
+  document.getElementById("save-menu")!.addEventListener("click", saveDraft);
   document.getElementById("publish-menu")!.addEventListener("click", async () => {
     if (!selected || selected.is_active) return;
-    if (!confirm(`¿Publicar “${(document.getElementById("edit-title") as HTMLInputElement).value}” en el QR? Reemplazará la carta actualmente visible.`)) return;
-    editMessage.textContent = "Publicando…";
-    const response = await fetch(`/api/admin/menus/${encodeURIComponent(selected.id)}`, { method: "POST" });
+    if (dirty && !await saveDraft()) return;
+    const current = selected;
+    if (!confirm(`¿Publicar “${current.title}” en el QR? Reemplazará la carta que ven tus clientes.`)) return;
+    const response = await fetch(`/api/admin/menus/${encodeURIComponent(current.id)}`, { method: "POST" });
     const data = await response.json();
-    editMessage.textContent = response.ok ? "Carta publicada en el QR. El enlace no cambió." : data.error ?? "No se pudo publicar.";
-    editMessage.className = `min-h-5 text-sm font-semibold ${response.ok ? "text-green-800" : "text-red-700"}`;
-    if (response.ok) await loadVersions(data.menu.id);
+    if (!response.ok) { announce(editMessage, data.error ?? "No se pudo publicar la carta.", false); return; }
+    announce(editMessage, "Carta publicada. El QR ya muestra esta versión.");
+    await loadVersions(data.menu.id);
   });
   document.getElementById("duplicate-menu")!.addEventListener("click", async () => {
-    if (!selected || !selected.is_active) return;
-    const title = prompt("Nombre para el nuevo borrador:", `${selected.title} · copia`);
+    if (!selected) return;
+    const title = prompt("Nombre para la copia:", `${selected.title} · copia`);
     if (!title?.trim()) return;
-    const response = await fetch("/api/admin/menus", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, source_id: selected.id }) });
-    const data = await response.json();
-    if (!response.ok) { editMessage.textContent = data.error ?? "No se pudo duplicar."; return; }
-    await loadVersions(data.menu.id);
-    editMessage.textContent = "Copia editable creada. La carta activa sigue igual.";
+    await createCopy(title.trim(), selected.id);
   });
+  document.getElementById("delete-menu")!.addEventListener("click", () => { if (selected && !selected.is_active) removeDraft(selected.id); });
 </script>
 
-<style>
+<style is:global>
   @reference "../../styles/global.css";
-  .field-label { @apply block text-sm font-semibold text-stone-700; }
-  .field-input { @apply mt-1 w-full rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-sm font-normal outline-none focus:border-[#873620] focus:ring-2 focus:ring-[#873620]/20 disabled:bg-stone-100; }
-  .menu-card { @apply rounded-xl border border-stone-200 bg-white p-3 text-left transition hover:border-[#873620]/50; }
-  .menu-card-selected { @apply border-[#873620] ring-2 ring-[#873620]/15; }
-  .badge { @apply rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide; }
-  .badge-active { @apply bg-green-100 text-green-800; }
-  .badge-draft { @apply bg-amber-100 text-amber-900; }
-  .secondary-button { @apply rounded-xl border border-[#873620]/25 px-4 py-2.5 text-sm font-bold text-[#873620] transition hover:bg-[#873620]/5 disabled:cursor-not-allowed disabled:opacity-45; }
-  .primary-button { @apply rounded-xl bg-[#873620] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#6f2b19] disabled:cursor-not-allowed disabled:opacity-45; }
-  .category-card { @apply rounded-xl border border-stone-200 bg-white p-3; }
-  .item-card { @apply rounded-xl border border-stone-200 bg-[#fcfaf7] p-3; }
-  .mini-button { @apply rounded-lg bg-stone-100 px-2.5 py-2 text-xs font-bold text-stone-700 hover:bg-stone-200 disabled:opacity-40; }
-  .mini-danger { @apply text-red-700; }
-  .menu-preview { background-color: #ad9a89; color: #1c1917; }
-  .preview-category { @apply relative mb-5; }
-  .preview-category header { @apply mb-2 border-b border-stone-800/70 pb-2; }
-  .preview-category h3 { @apply font-display text-2xl font-semibold uppercase tracking-wide; }
-  .preview-category header p { @apply text-xs text-stone-800; }
-  .preview-category ul { @apply divide-y divide-stone-800/15; }
-  .preview-category li { @apply py-2; }
-  .preview-row { @apply flex items-baseline gap-2 text-sm; }
-  .preview-row b { @apply uppercase; }
-  .preview-row > span { @apply mb-1 flex-1 border-b border-dashed border-stone-800/60; }
-  .preview-row strong { @apply text-right font-bold tabular-nums; }
-  .preview-category small { @apply text-[11px] leading-snug text-stone-800; }
-  .preview-starters { @apply mb-3 flex items-center gap-2 border-b border-stone-800/70 pb-2; }
-  .preview-starters b { @apply text-xl font-bold; }
-  .preview-starters ul { @apply flex-1 text-lg leading-tight; }
-  .preview-columns { @apply mb-1 flex justify-end gap-4 text-xs; }
+  .cartas-management .field-label { @apply block text-sm font-semibold text-stone-700; }
+  .cartas-management .field-input { @apply mt-1 w-full min-w-0 rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-sm outline-none transition focus:border-[#873620] focus:ring-2 focus:ring-[#873620]/20 disabled:bg-stone-100; }
+  .cartas-management .version-card { @apply flex min-h-40 flex-col justify-between rounded-2xl border border-stone-200 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md; }
+  .cartas-management .version-card-active { @apply border-green-700/30 ring-1 ring-green-700/15; }
+  .cartas-management .status-pill { @apply inline-flex items-center gap-1.5 rounded-full bg-stone-200 px-3 py-1.5 text-[11px] font-bold uppercase tracking-wide text-stone-700; }
+  .cartas-management .status-active { @apply bg-green-100 text-green-800; }
+  .cartas-management .status-draft { @apply bg-amber-100 text-amber-900; }
+  .cartas-management .primary-button { @apply rounded-xl bg-[#873620] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#6f2b19] disabled:cursor-not-allowed disabled:opacity-45; }
+  .cartas-management .secondary-button { @apply rounded-xl border border-[#873620]/25 bg-white px-3.5 py-2.5 text-sm font-bold text-[#873620] transition hover:bg-[#873620]/5 disabled:cursor-not-allowed disabled:opacity-45; }
+  .cartas-management .danger-button { @apply rounded-xl border border-red-200 bg-white px-3.5 py-2.5 text-sm font-bold text-red-700 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-45; }
+  .cartas-management .primary-button, .cartas-management .secondary-button, .cartas-management .danger-button { @apply inline-flex items-center justify-center gap-2; }
+  .cartas-management .lucide-icon, .cartas-management .primary-button svg, .cartas-management .secondary-button svg, .cartas-management .danger-button svg { width: 1rem; height: 1rem; flex: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; fill: none; }
+  .cartas-management .section-icon { @apply grid size-10 shrink-0 place-items-center rounded-xl bg-[#873620]/10 text-[#873620]; }
+  .cartas-management .section-icon svg { width: 1.25rem; height: 1.25rem; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; fill: none; }
+  .cartas-management .version-icon { @apply grid size-10 shrink-0 place-items-center rounded-xl bg-stone-100 text-stone-600; }
+  .cartas-management .version-icon-active { @apply bg-green-100 text-green-700; }
+  .cartas-management .card-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
+  .cartas-management .card-action { @apply inline-flex min-h-10 min-w-0 items-center justify-center gap-1.5 rounded-xl border border-stone-200 bg-white px-2 py-2 text-xs font-semibold text-stone-700 transition hover:border-[#873620]/30 hover:bg-[#873620]/5; }
+  .cartas-management .card-action-main { @apply border-[#873620]/20 bg-[#873620]/5 text-[#873620]; }
+  .cartas-management .card-action-danger { @apply border-red-100 text-red-700 hover:border-red-200 hover:bg-red-50; }
+  .cartas-management .card-action .lucide-icon { width: 1rem; height: 1rem; }
+  .cartas-management .card-action span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .cartas-management .card-current { @apply inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-green-50 px-2 text-xs font-semibold text-green-800; }
+  .cartas-management .category-editor-card, .cartas-management .product-editor-card { @apply rounded-2xl border border-stone-200 bg-white p-4; }
+  .cartas-management .variant-row { @apply flex min-w-0 items-end gap-2 rounded-xl bg-[#fcfaf7] p-2; }
+  .cartas-management .mini-button { @apply rounded-lg bg-stone-100 px-3 py-2 text-xs font-bold text-stone-700 transition hover:bg-stone-200 disabled:opacity-40; }
+  .cartas-management .mini-danger { @apply text-red-700; }
+  .cartas-management .empty-state { @apply rounded-xl border border-dashed border-stone-300 bg-white/60 p-5 text-sm text-stone-500; }
+  .cartas-management .preview-book { background-color: #ad9a89; color: #1c1917; }
 </style>

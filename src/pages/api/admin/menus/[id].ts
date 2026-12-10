@@ -31,3 +31,17 @@ export async function POST({ cookies, request, params }: { cookies: import("astr
   if (error) return json({ error: "No se pudo activar la carta. Guarda primero el borrador." }, 400);
   return json({ menu: data, message: "Carta publicada en el QR." });
 }
+
+export async function DELETE({ cookies, request, params }: { cookies: import("astro").AstroCookies; request: Request; params: { id?: string } }) {
+  if (!isSameOrigin(request)) return json({ error: "Solicitud no permitida." }, 403);
+  const auth = await getAdmin(cookies, request);
+  if (!auth) return json({ error: "No autorizado." }, 401);
+  if (!params.id) return json({ error: "Carta inválida." }, 400);
+  const { data, error } = await auth.db.rpc("admin_delete_menu_version", {
+    p_actor: auth.user.id, p_menu_id: params.id,
+  });
+  if (error) return json({ error: error.message.includes("active_menu_cannot_be_deleted")
+    ? "La carta activa no se puede eliminar. Publica otra carta primero."
+    : "No se pudo eliminar el borrador." }, 400);
+  return json({ deleted: data });
+}
