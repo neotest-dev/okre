@@ -81,14 +81,14 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fcartas");
       </div>
     </section>
 
-    <div id="delete-modal" class="delete-modal fixed inset-0 z-[500] grid place-items-center p-4" role="alertdialog" aria-modal="true" aria-labelledby="delete-modal-title" aria-describedby="delete-modal-description" hidden>
-      <button id="delete-modal-backdrop" type="button" class="absolute inset-0 cursor-default bg-stone-950/50 backdrop-blur-sm" aria-label="Cerrar confirmación"></button>
-      <section class="relative z-10 w-full max-w-md rounded-3xl border border-red-100 bg-[#fffaf7] p-6 shadow-2xl sm:p-7">
+    <div id="confirm-modal" class="confirm-modal fixed inset-0 z-[500] grid place-items-center p-4" role="alertdialog" aria-modal="true" aria-labelledby="confirm-modal-title" aria-describedby="confirm-modal-description" hidden>
+      <button id="confirm-modal-backdrop" type="button" class="absolute inset-0 cursor-default bg-stone-950/50 backdrop-blur-sm" aria-label="Cancelar"></button>
+      <section class="relative z-10 w-full max-w-md rounded-3xl border border-stone-200 bg-[#fffaf7] p-6 shadow-2xl sm:p-7">
         <div class="flex items-start gap-4">
-          <span class="grid size-12 shrink-0 place-items-center rounded-2xl bg-red-100 text-red-700"><svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m5 5v6m4-6v6"/></svg></span>
-          <div class="min-w-0"><p class="text-xs font-bold uppercase tracking-[.16em] text-red-700">Eliminar borrador</p><h2 id="delete-modal-title" class="mt-1 font-display text-xl font-semibold text-stone-900">¿Eliminar esta carta?</h2><p id="delete-modal-description" class="mt-2 text-sm leading-relaxed text-stone-600">Se eliminará el borrador <strong id="delete-modal-name" class="break-words text-stone-900"></strong>. No se puede deshacer. La carta activa y el QR no cambiarán.</p><p id="delete-modal-error" class="mt-2 hidden text-sm font-semibold text-red-700" role="alert"></p></div>
+          <span id="confirm-modal-icon" class="confirm-modal-icon"><svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m5 5v6m4-6v6"/></svg></span>
+          <div class="min-w-0"><p id="confirm-modal-eyebrow" class="text-xs font-bold uppercase tracking-[.16em] text-red-700">Confirmar acción</p><h2 id="confirm-modal-title" class="mt-1 font-display text-xl font-semibold text-stone-900">¿Continuar?</h2><p id="confirm-modal-description" class="mt-2 text-sm leading-relaxed text-stone-600"></p></div>
         </div>
-        <div class="mt-7 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end"><button id="delete-modal-cancel" type="button" class="modal-cancel">Conservar borrador</button><button id="delete-modal-confirm" type="button" class="modal-delete"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6"/></svg><span>Eliminar definitivamente</span></button></div>
+        <div class="mt-7 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end"><button id="confirm-modal-cancel" type="button" class="modal-cancel">Cancelar</button><button id="confirm-modal-accept" type="button" class="modal-delete"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6"/></svg><span>Confirmar</span></button></div>
       </section>
     </div>
   </div>
@@ -109,11 +109,11 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fcartas");
   const preview = document.getElementById("menu-preview")!;
   const message = document.getElementById("menu-message")!;
   const editMessage = document.getElementById("editor-message")!;
-  const deleteModal = document.getElementById("delete-modal") as HTMLDivElement;
-  const deleteConfirm = document.getElementById("delete-modal-confirm") as HTMLButtonElement;
-  let deleteTargetId: string | null = null;
-  let focusBeforeDelete: HTMLElement | null = null;
-  let bodyOverflowBeforeDelete = "";
+  const confirmModal = document.getElementById("confirm-modal") as HTMLDivElement;
+  const confirmAccept = document.getElementById("confirm-modal-accept") as HTMLButtonElement;
+  let resolveConfirmation: ((accepted: boolean) => void) | null = null;
+  let focusBeforeConfirm: HTMLElement | null = null;
+  let bodyOverflowBeforeConfirm = "";
   let versions: MenuVersion[] = [];
   let selected: MenuVersion | null = null;
   let draft: EditableCategory[] = [];
@@ -126,7 +126,7 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fcartas");
     target.textContent = text;
     target.className = `mt-2 min-h-5 text-sm font-semibold ${ok ? "text-green-800" : "text-red-700"}`;
   };
-  const icon = (name: string) => {
+  const icon = (name: string, size = 16) => {
     const shapes: Record<string, string> = {
       eye: '<path d="M2.1 12s3.6-7 9.9-7 9.9 7 9.9 7-3.6 7-9.9 7-9.9-7-9.9-7Z"/><circle cx="12" cy="12" r="3"/>',
       edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z"/>',
@@ -135,7 +135,7 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fcartas");
       plus: '<path d="M12 5v14M5 12h14"/>',
       check: '<path d="m5 12 4 4L19 6"/>',
     };
-    return `<svg class="lucide-icon" width="16" height="16" style="width:16px;height:16px;flex:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${shapes[name] ?? ""}</svg>`;
+    return `<svg class="lucide-icon" width="${size}" height="${size}" style="width:${size}px;height:${size}px;flex:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${shapes[name] ?? ""}</svg>`;
   };
   const selectedCategory = () => draft[selectedCategoryIndex] ?? null;
 
@@ -210,12 +210,12 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fcartas");
       <div class="mt-5 flex flex-wrap items-center justify-between gap-2"><div><p class="text-xs font-bold uppercase tracking-wide text-stone-500">Contenido</p><h4 class="font-display text-lg font-semibold text-[#873620]">Productos de esta sección</h4></div><button type="button" class="secondary-button" data-a="padd" ${active ? "disabled" : ""}>+ Producto</button></div>
       <div class="mt-3 space-y-3">${c.platos.map((item, pi) => `
         <article class="product-editor-card">
-            <div class="grid min-w-0 gap-3 md:grid-cols-[minmax(0,1fr)_minmax(7rem,9rem)] md:items-end">
+            <div class="product-fields min-w-0">
               <label class="field-label min-w-0">Producto<input class="field-input" data-p="${pi}" data-f="nombre" value="${esc(item.nombre)}" ${active ? "disabled" : ""}></label>
               ${item.variantes?.length ? `<div class="variant-count"><span class="variant-count-dot"></span>${item.variantes.length} opciones de precio</div>` : `<label class="field-label min-w-0">Precio (S/)<input class="field-input" type="number" min="0" step="0.5" data-p="${pi}" data-f="precio" value="${item.precio ?? ""}" ${active ? "disabled" : ""}></label>`}
             </div>
-            <div class="mt-3 flex flex-wrap items-center gap-2"><button type="button" class="mini-button" data-a="pup" data-p="${pi}" title="Subir producto" ${active ? "disabled" : ""}>↑ <span>Subir</span></button><button type="button" class="mini-button" data-a="pdown" data-p="${pi}" title="Bajar producto" ${active ? "disabled" : ""}>↓ <span>Bajar</span></button><button type="button" class="mini-button mini-danger" data-a="pdel" data-p="${pi}" ${active ? "disabled" : ""}>Quitar</button></div>
-            ${item.variantes?.length ? `<div class="mt-3 grid min-w-0 gap-2">${item.variantes.map((variant, vi) => `<div class="variant-row"><label class="field-label min-w-0">Opción<input class="field-input" data-p="${pi}" data-v="${vi}" data-f="vetiqueta" value="${esc(variant.etiqueta)}" ${active ? "disabled" : ""}></label><label class="field-label min-w-0">Precio (S/)<input class="field-input" type="number" min="0" step="0.5" data-p="${pi}" data-v="${vi}" data-f="vprecio" value="${variant.precio}" ${active ? "disabled" : ""}></label><button type="button" class="mini-button mini-danger variant-remove" data-a="vdel" data-p="${pi}" data-v="${vi}" ${active ? "disabled" : ""} aria-label="Quitar opción">×</button></div>`).join("")}</div>` : ""}
+            <div class="product-actions mt-3"><button type="button" class="mini-button" data-a="pup" data-p="${pi}" title="Subir producto" ${active ? "disabled" : ""}>↑ <span>Subir</span></button><button type="button" class="mini-button" data-a="pdown" data-p="${pi}" title="Bajar producto" ${active ? "disabled" : ""}>↓ <span>Bajar</span></button><button type="button" class="mini-button mini-danger" data-a="pdel" data-p="${pi}" ${active ? "disabled" : ""}>Quitar</button></div>
+            ${item.variantes?.length ? `<div class="variant-list mt-3">${item.variantes.map((variant, vi) => `<div class="variant-row"><label class="field-label variant-option">Opción<input class="field-input" data-p="${pi}" data-v="${vi}" data-f="vetiqueta" value="${esc(variant.etiqueta)}" ${active ? "disabled" : ""}></label><label class="field-label variant-price">Precio (S/)<input class="field-input" type="number" min="0" step="0.5" data-p="${pi}" data-v="${vi}" data-f="vprecio" value="${variant.precio}" ${active ? "disabled" : ""}></label><button type="button" class="mini-button mini-danger variant-remove" data-a="vdel" data-p="${pi}" data-v="${vi}" ${active ? "disabled" : ""} aria-label="Quitar opción">×</button></div>`).join("")}</div>` : ""}
           <label class="field-label mt-3 block">Descripción<textarea class="field-input" rows="2" data-p="${pi}" data-f="descripcion" ${active ? "disabled" : ""}>${esc(item.descripcion ?? "")}</textarea></label>
           ${!active ? `<div class="mt-3 flex flex-wrap gap-3">${item.variantes?.length ? `<button type="button" class="text-xs font-semibold text-[#873620] underline" data-a="vadd" data-p="${pi}">+ Añadir opción de precio</button><button type="button" class="text-xs font-semibold text-stone-600 underline" data-a="single" data-p="${pi}">Convertir a precio único</button>` : `<button type="button" class="text-xs font-semibold text-[#873620] underline" data-a="vmulti" data-p="${pi}">Este producto tiene varias opciones/precios</button>`}</div>` : ""}
         </article>`).join("") || '<p class="empty-state">No hay productos en esta categoría. Usa “+ Producto” para añadir uno.</p>'}</div>`;
@@ -281,65 +281,66 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fcartas");
     return true;
   }
 
-  function openDeleteModal(id: string) {
+  function askForConfirmation(options: { eyebrow: string; title: string; description: string; acceptLabel: string; danger?: boolean; icon?: string }) {
+    const danger = options.danger ?? true;
+    document.getElementById("confirm-modal-eyebrow")!.textContent = options.eyebrow;
+    document.getElementById("confirm-modal-title")!.textContent = options.title;
+    document.getElementById("confirm-modal-description")!.textContent = options.description;
+    const iconBox = document.getElementById("confirm-modal-icon")!;
+    iconBox.className = `confirm-modal-icon ${danger ? "confirm-icon-danger" : "confirm-icon-brand"}`;
+    iconBox.innerHTML = icon(options.icon ?? "trash", 24);
+    confirmAccept.className = danger ? "modal-delete" : "modal-primary";
+    confirmAccept.innerHTML = `${icon(options.icon ?? "check")}<span>${esc(options.acceptLabel)}</span>`;
+    focusBeforeConfirm = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    bodyOverflowBeforeConfirm = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    confirmModal.hidden = false;
+    document.getElementById("confirm-modal-cancel")!.focus();
+    return new Promise<boolean>((resolve) => { resolveConfirmation = resolve; });
+  }
+
+  function finishConfirmation(accepted: boolean) {
+    if (confirmModal.hidden) return;
+    confirmModal.hidden = true;
+    document.body.style.overflow = bodyOverflowBeforeConfirm;
+    const resolve = resolveConfirmation;
+    resolveConfirmation = null;
+    if (focusBeforeConfirm && document.contains(focusBeforeConfirm)) focusBeforeConfirm.focus();
+    focusBeforeConfirm = null;
+    resolve?.(accepted);
+  }
+
+  async function removeDraft(id: string) {
     const item = versions.find((v) => v.id === id);
     if (!item || item.is_active) return;
-    deleteTargetId = id;
-    focusBeforeDelete = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    (document.getElementById("delete-modal-name")!).textContent = item.title;
-    (document.getElementById("delete-modal-error")!).textContent = "";
-    document.getElementById("delete-modal-error")!.classList.add("hidden");
-    deleteModal.hidden = false;
-    bodyOverflowBeforeDelete = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    (document.getElementById("delete-modal-cancel") as HTMLButtonElement).focus();
-  }
-
-  function closeDeleteModal() {
-    deleteModal.hidden = true;
-    document.body.style.overflow = bodyOverflowBeforeDelete;
-    deleteTargetId = null;
-    focusBeforeDelete?.focus();
-    focusBeforeDelete = null;
-  }
-
-  async function removeDraft() {
-    const id = deleteTargetId;
-    const item = versions.find((v) => v.id === id);
-    if (!id || !item || item.is_active) return;
-    deleteConfirm.disabled = true;
-    const original = deleteConfirm.innerHTML;
-    deleteConfirm.innerHTML = '<span class="delete-spinner" aria-hidden="true"></span><span>Eliminando…</span>';
+    const accepted = await askForConfirmation({
+      eyebrow: "Eliminar borrador",
+      title: "¿Eliminar esta carta?",
+      description: `Se eliminará “${item.title}”. No se puede deshacer; la carta activa del QR no cambiará.`,
+      acceptLabel: "Eliminar borrador",
+      danger: true,
+      icon: "trash",
+    });
+    if (!accepted) return;
+    announce(message, `Eliminando “${item.title}”…`);
     let response: Response;
     let data: any;
     try {
       response = await fetch(`/api/admin/menus/${encodeURIComponent(id)}`, { method: "DELETE" });
       data = await response.json();
     } catch {
-      deleteConfirm.disabled = false;
-      deleteConfirm.innerHTML = original;
-      const error = document.getElementById("delete-modal-error")!;
-      error.textContent = "No se pudo conectar. Inténtalo de nuevo.";
-      error.classList.remove("hidden");
+      announce(message, "No se pudo conectar para eliminar el borrador. Inténtalo de nuevo.", false);
       return;
     }
-    deleteConfirm.disabled = false;
-    deleteConfirm.innerHTML = original;
-    if (!response.ok) {
-      const error = document.getElementById("delete-modal-error")!;
-      error.textContent = data.error ?? "No se pudo eliminar el borrador.";
-      error.classList.remove("hidden");
-      return;
-    }
+    if (!response.ok) { announce(message, data.error ?? "No se pudo eliminar el borrador.", false); return; }
     if (selected?.id === id) { selected = null; draft = []; editorSection.classList.add("hidden"); }
-    closeDeleteModal();
     announce(message, `Borrador “${data.deleted.title}” eliminado. La carta activa no cambió.`);
     await loadVersions();
   }
 
   await loadVersions();
-  versionSelect.addEventListener("change", () => {
-    if (dirty && !confirm("Hay cambios sin guardar. ¿Descartarlos y abrir otra carta?")) { versionSelect.value = selected?.id ?? ""; return; }
+  versionSelect.addEventListener("change", async () => {
+    if (dirty && !await askForConfirmation({ eyebrow: "Cambios sin guardar", title: "¿Descartar los cambios?", description: "Los cambios que no guardaste se perderán si abres otra carta.", acceptLabel: "Descartar cambios", danger: true, icon: "trash" })) { versionSelect.value = selected?.id ?? ""; return; }
     loadSelected(versions.find((v) => v.id === versionSelect.value) ?? null);
   });
 
@@ -348,8 +349,8 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fcartas");
     if (!button) return;
     const item = versions.find((v) => v.id === button.dataset.id);
     if (!item) return;
-    if (dirty && selected?.id !== item.id && !confirm("Hay cambios sin guardar. ¿Descartarlos y abrir otra carta?")) return;
-    if (button.dataset.action === "delete") { openDeleteModal(item.id); return; }
+    if (dirty && selected?.id !== item.id && !await askForConfirmation({ eyebrow: "Cambios sin guardar", title: "¿Descartar los cambios?", description: "Los cambios que no guardaste se perderán si abres otra carta.", acceptLabel: "Descartar cambios", danger: true, icon: "trash" })) return;
+    if (button.dataset.action === "delete") { await removeDraft(item.id); return; }
     if (button.dataset.action === "duplicate") { await createCopy(`${item.title} · copia`, item.id); return; }
     loadSelected(item);
     editorSection.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -410,7 +411,7 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fcartas");
     renderPreview();
   });
 
-  categoryEditor.addEventListener("click", (event) => {
+  categoryEditor.addEventListener("click", async (event) => {
     const button = (event.target as HTMLElement).closest<HTMLButtonElement>("[data-a]");
     const c = selectedCategory();
     if (!button || !selected || selected.is_active || !c) return;
@@ -420,12 +421,12 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fcartas");
     switch (button.dataset.a) {
       case "cdel":
         if (draft.length <= 1) { announce(editMessage, "La carta debe conservar al menos una categoría.", false); return; }
-        if (!confirm(`¿Eliminar la categoría “${c.titulo}” de este borrador?`)) return;
+        if (!await askForConfirmation({ eyebrow: "Eliminar categoría", title: "¿Quitar esta sección?", description: `“${c.titulo}” se quitará de este borrador. Guarda los cambios para conservarlos.`, acceptLabel: "Quitar sección", danger: true, icon: "trash" })) return;
         draft.splice(selectedCategoryIndex, 1); selectedCategoryIndex = Math.max(0, selectedCategoryIndex - 1); break;
       case "cup": if (selectedCategoryIndex > 0) { [draft[selectedCategoryIndex - 1], draft[selectedCategoryIndex]] = [draft[selectedCategoryIndex], draft[selectedCategoryIndex - 1]]; selectedCategoryIndex--; } break;
       case "cdown": if (selectedCategoryIndex < draft.length - 1) { [draft[selectedCategoryIndex + 1], draft[selectedCategoryIndex]] = [draft[selectedCategoryIndex], draft[selectedCategoryIndex + 1]]; selectedCategoryIndex++; } break;
       case "padd": c.platos.push({ nombre: "Nuevo producto", descripcion: "", precio: 0 }); break;
-      case "pdel": if (confirm(`¿Quitar “${item.nombre}” de la carta?`)) c.platos.splice(pi, 1); else return; break;
+      case "pdel": if (await askForConfirmation({ eyebrow: "Quitar producto", title: "¿Quitar este producto?", description: `“${item.nombre}” se quitará de este borrador. Guarda los cambios para conservarlos.`, acceptLabel: "Quitar producto", danger: true, icon: "trash" })) c.platos.splice(pi, 1); else return; break;
       case "pup": if (pi > 0) [c.platos[pi - 1], c.platos[pi]] = [c.platos[pi], c.platos[pi - 1]]; break;
       case "pdown": if (pi < c.platos.length - 1) [c.platos[pi + 1], c.platos[pi]] = [c.platos[pi], c.platos[pi + 1]]; break;
       case "vmulti": item.variantes = [{ etiqueta: "Personal", precio: Number(item.precio ?? 0) }]; delete item.precio; break;
@@ -453,7 +454,7 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fcartas");
     if (!selected || selected.is_active) return;
     if (dirty && !await saveDraft()) return;
     const current = selected;
-    if (!confirm(`¿Publicar “${current.title}” en el QR? Reemplazará la carta que ven tus clientes.`)) return;
+    if (!await askForConfirmation({ eyebrow: "Publicar carta", title: "¿Cambiar la carta del QR?", description: `“${current.title}” reemplazará la carta que ven ahora tus clientes en el QR.`, acceptLabel: "Publicar en el QR", danger: false, icon: "check" })) return;
     const response = await fetch(`/api/admin/menus/${encodeURIComponent(current.id)}`, { method: "POST" });
     const data = await response.json();
     if (!response.ok) { announce(editMessage, data.error ?? "No se pudo publicar la carta.", false); return; }
@@ -462,16 +463,14 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fcartas");
   });
   document.getElementById("duplicate-menu")!.addEventListener("click", async () => {
     if (!selected) return;
-    const title = prompt("Nombre para la copia:", `${selected.title} · copia`);
-    if (!title?.trim()) return;
-    await createCopy(title.trim(), selected.id);
+    await createCopy(`${selected.title} · copia`, selected.id);
   });
-  document.getElementById("delete-menu")!.addEventListener("click", () => { if (selected && !selected.is_active) openDeleteModal(selected.id); });
-  document.getElementById("delete-modal-cancel")!.addEventListener("click", closeDeleteModal);
-  document.getElementById("delete-modal-backdrop")!.addEventListener("click", closeDeleteModal);
-  document.getElementById("delete-modal-confirm")!.addEventListener("click", removeDraft);
+  document.getElementById("delete-menu")!.addEventListener("click", () => { if (selected && !selected.is_active) removeDraft(selected.id); });
+  document.getElementById("confirm-modal-cancel")!.addEventListener("click", () => finishConfirmation(false));
+  document.getElementById("confirm-modal-backdrop")!.addEventListener("click", () => finishConfirmation(false));
+  confirmAccept.addEventListener("click", () => finishConfirmation(true));
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && !deleteModal.hidden) closeDeleteModal();
+    if (event.key === "Escape" && !confirmModal.hidden) finishConfirmation(false);
   });
 </script>
 
@@ -500,22 +499,36 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fcartas");
   .cartas-management .card-action .lucide-icon { width: 1rem; height: 1rem; }
   .cartas-management .card-action span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .cartas-management .card-current { @apply inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-green-50 px-2 text-xs font-semibold text-green-800; }
-  .cartas-management .category-editor-card, .cartas-management .product-editor-card { @apply rounded-2xl border border-stone-200 bg-white p-4; }
-  .cartas-management .product-editor-card { @apply w-full min-w-0 overflow-hidden; }
-  .cartas-management .variant-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(5rem, 7rem) 2.5rem; align-items: end; gap: .5rem; min-width: 0; border-radius: .75rem; background: #fcfaf7; padding: .5rem; }
-  .cartas-management .mini-button { @apply inline-flex min-h-10 min-w-10 items-center justify-center gap-1 rounded-lg bg-stone-100 px-2 py-2 text-xs font-bold text-stone-700 transition hover:bg-stone-200 disabled:opacity-40; }
+  .cartas-management .category-editor-card, .cartas-management .product-editor-card { @apply w-full min-w-0 rounded-2xl border border-stone-200 bg-white p-3 sm:p-4; }
+  .cartas-management .product-editor-card { container-type: inline-size; }
+  .cartas-management .field-label { min-width: 0; }
+  .cartas-management .product-fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; min-width: 0; }
+  .cartas-management .product-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+  .cartas-management .variant-list { display: grid; min-width: 0; gap: .5rem; }
+  .cartas-management .variant-row { display: grid; grid-template-columns: minmax(0, 1fr) 2.5rem; grid-template-areas: "option option" "price remove"; align-items: end; gap: .5rem; min-width: 0; width: 100%; border-radius: .75rem; background: #fcfaf7; padding: .625rem; }
+  .cartas-management .variant-option { grid-area: option; }
+  .cartas-management .variant-price { grid-area: price; }
+  .cartas-management .variant-remove { grid-area: remove; }
+  @container (min-width: 430px) {
+    .cartas-management .product-fields { grid-template-columns: minmax(0, 1fr) minmax(7rem, 9rem); align-items: end; }
+    .cartas-management .variant-row { grid-template-columns: minmax(0, 1fr) minmax(7rem, 9rem) 2.5rem; grid-template-areas: "option price remove"; }
+  }
+  .cartas-management .mini-button { @apply inline-flex min-h-10 min-w-10 items-center justify-center gap-1 rounded-lg bg-stone-100 px-2.5 py-2 text-xs font-bold text-stone-700 transition hover:bg-stone-200 disabled:opacity-40; }
   .cartas-management .mini-danger { @apply text-red-700; }
   .cartas-management .variant-remove { width: 2.5rem; }
   .cartas-management .empty-state { @apply rounded-xl border border-dashed border-stone-300 bg-white/60 p-5 text-sm text-stone-500; }
   .cartas-management .preview-book { background-color: #ad9a89; color: #1c1917; }
-  .cartas-management .delete-modal[hidden] { display: none !important; }
+  .cartas-management .confirm-modal[hidden] { display: none !important; }
+  .cartas-management .confirm-modal-icon { @apply grid size-12 shrink-0 place-items-center rounded-2xl; }
+  .cartas-management .confirm-icon-danger { @apply bg-red-100 text-red-700; }
+  .cartas-management .confirm-icon-brand { @apply bg-[#873620]/10 text-[#873620]; }
+  .cartas-management .confirm-modal-icon svg { width: 1.5rem; height: 1.5rem; }
   .cartas-management .modal-cancel { @apply min-h-11 rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-sm font-bold text-stone-700 transition hover:bg-stone-50; }
   .cartas-management .modal-delete { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-red-700 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-red-800 disabled:cursor-wait disabled:opacity-70; }
-  .cartas-management .modal-delete svg { width: 1rem; height: 1rem; }
-  .cartas-management .delete-spinner { width: 1rem; height: 1rem; border: 2px solid currentColor; border-right-color: transparent; border-radius: 9999px; animation: cartas-spin .7s linear infinite; }
-  @keyframes cartas-spin { to { transform: rotate(360deg); } }
+  .cartas-management .modal-primary { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#873620] px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#6f2b19] disabled:cursor-wait disabled:opacity-70; }
+  .cartas-management .modal-delete svg, .cartas-management .modal-primary svg { width: 1rem; height: 1rem; }
   @media (max-width: 380px) {
-    .cartas-management .variant-row { grid-template-columns: minmax(0, 1fr) minmax(4.5rem, 5.5rem) 2rem; gap: .35rem; padding: .375rem; }
+    .cartas-management .variant-row { grid-template-columns: minmax(0, 1fr) 2rem; grid-template-areas: "option option" "price remove"; gap: .35rem; padding: .375rem; }
     .cartas-management .variant-remove { width: 2rem; min-width: 2rem; }
   }
 </style>
