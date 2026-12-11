@@ -1,26 +1,54 @@
 [
   {
-    "titulo": "Carta",
+    "titulo": "Menú Criollo",
+    "pagina": 1,
+    "oculta": false,
+    "subtitulo": "Viernes 11 de Diciembre · El menú Criollo y Ejecutivo incluye entrada y su vaso de refresco (manzana)",
+    "entradas": ["Sopa de morón (trigo)", "Tequeños"],
+    "columnas": [],
+    "platos": [
+      { "nombre": "Pollo frito", "descripcion": "", "precio": 12 },
+      { "nombre": "Pollo asado", "descripcion": "Menestra: frijol panamito", "precio": 12 }
+    ]
+  },
+  {
+    "titulo": "Menú Ejecutivo",
     "pagina": 1,
     "oculta": false,
     "subtitulo": "",
     "columnas": [],
     "platos": [
+      { "nombre": "Tallarín saltado", "descripcion": "Pasta de tallarines + trozos de carne + especias orientales y criollas", "precio": 15 },
+      { "nombre": "Lomo saltado", "descripcion": "Trozos de lomo fino arrebozado con frescas verduras + papas fritas + arroz", "precio": 15 },
+      { "nombre": "Saltado de pollo", "descripcion": "Trozos de pechuga arrebozado con frescas verduras + papas fritas + arroz", "precio": 14 },
+      { "nombre": "Pollo a la plancha", "descripcion": "Filete de pechuga + papas fritas crocantes + ensalada + cremas + arroz", "precio": 15 },
+      { "nombre": "Alitas (BBQ, maracuyá, acevichada)", "descripcion": "Arroz + papas fritas + 3 piezas de alitas + ensalada", "precio": 14 },
+      { "nombre": "Churrasco", "descripcion": "Arroz + papas fritas + churrasco + ensalada", "precio": 16 },
+      { "nombre": "Pollo broaster", "descripcion": "Arroz + papas fritas + pollo + ensalada", "precio": 15 }
+    ]
+  },
+  {
+    "titulo": "Carta",
+    "pagina": 2,
+    "oculta": false,
+    "subtitulo": "",
+    "columnas": [],
+    "platos": [
       { "nombre": "Lomo saltado", "descripcion": "Trozos de lomo fino arrebozado con frescas verduras + papas fritas + arroz", "precio": 25 },
-      { "nombre": "Tallarín saltado", "descripcion": "Pasta de tallarines + trozos de carne + especias orientales y criollas", "precio": 20 },
-      { "nombre": "Pollo a la plancha", "descripcion": "Filete de pechuga + papas fritas crocantes + ensalada + cremas + arroz", "precio": 18 },
       { "nombre": "Saltado de pollo", "descripcion": "Trozos de pechuga arrebozado con frescas verduras + papas frita + arroz", "precio": 18 },
-      { "nombre": "Chaufa de pollo", "descripcion": "Arroz + huevo + trozos de pollo + especias orientales + wantán", "precio": 17 },
-      { "nombre": "Chaufa de carne", "descripcion": "Arroz + huevo + trozos de carne + especias orientales + wantán", "precio": 19 },
+      { "nombre": "Pollo a la plancha", "descripcion": "Filete de pechuga + papas fritas crocantes + ensalada + cremas + arroz", "precio": 18 },
       { "nombre": "Chicharrón de pollo", "descripcion": "Arroz + papas fritas + trozos de pollo + ensalada", "precio": 20 },
-      { "nombre": "Pollo broaster", "descripcion": "Papas fritas + pollo + ensalada", "variantes": [{ "etiqueta": "1/8 (pierna / pecho)", "precio": 15 }, { "etiqueta": "1/4 Pierna", "precio": 19 }, { "etiqueta": "1/4 Pecho", "precio": 22 }] },
-      { "nombre": "Mollejitas al ajo / sillao", "descripcion": "Yucas / papas fritas + mollejitas + zarza criolla", "variantes": [{ "etiqueta": "Personal (330 g)", "precio": 18 }, { "etiqueta": "Media fuente (500 g)", "precio": 35 }, { "etiqueta": "Una fuente (1000 g)", "precio": 75 }] }
+      { "nombre": "Tortilla de pollo", "descripcion": "Arroz + yuquitas fritas + zarza criolla + tortilla", "precio": 17 },
+      { "nombre": "Tallarín saltado", "descripcion": "Pasta de tallarines + trozos de carne + especias orientales y criollas", "precio": 20 },
+      { "nombre": "Chaufa de pollo", "descripcion": "Arroz + huevo + trozos de pollo + especias orientales + wantán", "precio": 17 },
+      { "nombre": "Tortilla de huevo", "descripcion": "Arroz + yuquitas fritas + zarza criolla + tortilla", "precio": 15 },
+      { "nombre": "Alitas (BBQ, acevichadas y maracuyá)", "descripcion": "Papas fritas + 5 piezas de alitas + ensalada", "precio": 17 }
     ]
   },
   {
     "titulo": "Alitas",
     "pagina": 1,
-    "oculta": false,
+    "oculta": true,
     "subtitulo": "",
     "columnas": [],
     "platos": [
@@ -34,7 +62,7 @@
   {
     "titulo": "Parrillas",
     "pagina": 2,
-    "oculta": false,
+    "oculta": true,
     "subtitulo": "",
     "columnas": [],
     "platos": [
@@ -45,7 +73,7 @@
   },
   {
     "titulo": "Bebidas",
-    "pagina": 2,
+    "pagina": 3,
     "oculta": false,
     "subtitulo": "",
     "columnas": ["Vaso", "1 litro"],
@@ -58,7 +86,7 @@
   },
   {
     "titulo": "Gaseosas",
-    "pagina": 2,
+    "pagina": 3,
     "oculta": false,
     "subtitulo": "Inca Kola / Coca cola",
     "columnas": [],
@@ -73,7 +101,7 @@
   {
     "titulo": "Cafés",
     "pagina": 3,
-    "oculta": false,
+    "oculta": true,
     "subtitulo": "",
     "columnas": [],
     "platos": [
@@ -96,7 +124,9 @@
       { "nombre": "Ensalada (porción)", "descripcion": "", "precio": 12 },
       { "nombre": "Plátano frito (porción)", "descripcion": "", "precio": 4 },
       { "nombre": "Huevo frito", "descripcion": "", "precio": 2 },
-      { "nombre": "Taper extra", "descripcion": "", "precio": 1 }
+      { "nombre": "Taper extra", "descripcion": "", "precio": 1 },
+      { "nombre": "Sopa extra", "descripcion": "", "precio": 4 },
+      { "nombre": "Tequeños extra", "descripcion": "", "precio": 4 }
     ]
   }
 ]
