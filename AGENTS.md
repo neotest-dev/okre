@@ -1,3 +1,7 @@
+## Project context
+
+Before exploring the repository broadly, read [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) for the architecture, database, menu JSON and operational flows. Then inspect only the source files relevant to the requested change; update the context document when project behavior or architecture changes.
+
 ## Development
 
 When starting the dev server, use background mode:
