@@ -138,9 +138,22 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fcartas");
     return `<svg class="lucide-icon" width="${size}" height="${size}" style="width:${size}px;height:${size}px;flex:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${shapes[name] ?? ""}</svg>`;
   };
   const selectedCategory = () => draft[selectedCategoryIndex] ?? null;
+  const setButtonBusy = (button: HTMLButtonElement | undefined, label: string) => {
+    if (!button) return () => {};
+    const content = button.innerHTML;
+    button.disabled = true;
+    button.setAttribute("aria-busy", "true");
+    button.innerHTML = `<svg class="size-4 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="3" opacity=".25"/><path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg><span>${esc(label)}</span>`;
+    return () => {
+      button.disabled = false;
+      button.removeAttribute("aria-busy");
+      button.innerHTML = content;
+    };
+  };
 
   function renderVersions() {
     const active = versions.find((v) => v.is_active);
+    const editorOpen = !editorSection.classList.contains("hidden");
     const orderedVersions = [...versions].sort((a, b) => Number(b.is_active) - Number(a.is_active)
       || new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime());
     const activeBadge = document.getElementById("active-label")!;
@@ -148,10 +161,13 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fcartas");
       ? `<span class="size-2 rounded-full bg-green-600"></span>En el QR: ${esc(active.title)}`
       : '<span class="size-2 rounded-full bg-amber-500"></span>En el QR: respaldo JSON';
     versionSelect.innerHTML = '<option value="">Elige una carta guardada…</option>' + orderedVersions.map((v) => `<option value="${esc(v.id)}" ${v.id === selected?.id ? "selected" : ""}>${esc(v.title)}${v.is_active ? " · ACTIVA EN QR" : " · Borrador"}</option>`).join("");
-    cardsEl.innerHTML = orderedVersions.map((v) => `<article class="version-card ${v.is_active ? "version-card-active" : ""}">
-      <div class="flex items-start gap-3"><span class="version-icon ${v.is_active ? "version-icon-active" : ""}">${icon(v.is_active ? "check" : "copy")}</span><div class="min-w-0 flex-1"><div class="flex flex-wrap items-center gap-2"><h3 class="min-w-0 flex-1 truncate font-display text-base font-semibold text-stone-900">${esc(v.title)}</h3><span class="status-pill ${v.is_active ? "status-active" : "status-draft"}">${v.is_active ? "Activa en QR" : "Borrador"}</span></div><p class="mt-1 text-xs text-stone-500">${v.menu_data.length} categorías · actualizada ${new Intl.DateTimeFormat("es-PE", { dateStyle: "short", timeStyle: "short" }).format(new Date(v.updated_at))}</p></div></div>
+    cardsEl.innerHTML = orderedVersions.map((v) => {
+      const isSelected = editorOpen && v.id === selected?.id;
+      return `<article class="version-card ${v.is_active ? "version-card-active" : ""} ${isSelected ? "version-card-selected" : ""}" ${isSelected ? 'aria-current="true"' : ""}>
+      <div class="flex items-start gap-3"><span class="version-icon ${v.is_active ? "version-icon-active" : ""}">${icon(v.is_active ? "check" : "copy")}</span><div class="min-w-0 flex-1"><div class="flex flex-wrap items-center gap-2"><h3 class="min-w-0 flex-1 truncate font-display text-base font-semibold text-stone-900">${esc(v.title)}</h3>${isSelected ? `<span class="status-pill status-selected">${v.is_active ? "Viendo carta" : "Editando"}</span>` : ""}<span class="status-pill ${v.is_active ? "status-active" : "status-draft"}">${v.is_active ? "Activa en QR" : "Borrador"}</span></div><p class="mt-1 text-xs text-stone-500">${v.menu_data.length} categorías · actualizada ${new Intl.DateTimeFormat("es-PE", { dateStyle: "short", timeStyle: "short" }).format(new Date(v.updated_at))}</p></div></div>
       <div class="card-actions mt-4"><button type="button" class="card-action card-action-main" data-action="edit" data-id="${esc(v.id)}">${icon(v.is_active ? "eye" : "edit")}<span>${v.is_active ? "Ver carta" : "Editar"}</span></button><button type="button" class="card-action" data-action="duplicate" data-id="${esc(v.id)}">${icon("copy")}<span>Duplicar</span></button>${v.is_active ? `<span class="card-current">${icon("check")}<span>En el QR</span></span>` : `<button type="button" class="card-action card-action-danger" data-action="delete" data-id="${esc(v.id)}">${icon("trash")}<span>Eliminar</span></button>`}</div>
-    </article>`).join("") || '<p class="empty-state">Aún no hay cartas guardadas. El QR sigue mostrando el JSON actual.</p>';
+    </article>`;
+    }).join("") || '<p class="empty-state">Aún no hay cartas guardadas. El QR sigue mostrando el JSON actual.</p>';
     sourceEl.innerHTML = '<option value="json">JSON actual (sin alterar)</option>' + versions.map((v) => `<option value="${esc(v.id)}">${esc(v.title)}${v.is_active ? " · activa" : ""}</option>`).join("");
   }
 
@@ -163,8 +179,8 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fcartas");
     previewPage = draft.find((c) => !c.oculta)?.pagina ?? 1;
     dirty = false;
     editMessage.textContent = "";
-    renderVersions();
     renderEditor();
+    renderVersions();
   }
 
   function renderEditor() {
@@ -256,33 +272,50 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fcartas");
     draft = selected ? structuredClone(selected.menu_data) : [];
     draftTitle = selected?.title ?? "";
     dirty = false;
-    renderVersions();
     renderEditor();
+    renderVersions();
   }
 
-  async function createCopy(title: string, sourceId: string) {
-    const response = await fetch("/api/admin/menus", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, source_id: sourceId }) });
-    const data = await response.json();
-    if (!response.ok) { announce(editMessage, data.error ?? "No se pudo duplicar la carta.", false); return; }
-    announce(editMessage, `Borrador “${data.menu.title}” creado. El QR no cambió.`);
-    await loadVersions(data.menu.id);
-    editorSection.scrollIntoView({ behavior: "smooth", block: "start" });
+  async function createCopy(title: string, sourceId: string, trigger?: HTMLButtonElement) {
+    const restoreButton = setButtonBusy(trigger, "Duplicando…");
+    try {
+      const response = await fetch("/api/admin/menus", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, source_id: sourceId }) });
+      const data = await response.json();
+      if (!response.ok) { announce(editMessage, data.error ?? "No se pudo duplicar la carta.", false); return; }
+      await loadVersions(data.menu.id);
+      editorSection.scrollIntoView({ behavior: "smooth", block: "start" });
+      showSuccessModal("Carta duplicada", `Se creó el borrador “${data.menu.title}”. Ya puedes editarlo; todavía no cambia la carta del QR.`, "Duplicación completada");
+    } catch {
+      announce(editMessage, "No se pudo conectar para duplicar la carta. Inténtalo de nuevo.", false);
+    } finally {
+      restoreButton();
+    }
   }
 
-  async function saveDraft() {
+  async function saveDraft(trigger?: HTMLButtonElement, showSuccess = Boolean(trigger)) {
     if (!selected || selected.is_active) return false;
+    const restoreButton = setButtonBusy(trigger, "Guardando…");
     const title = draftTitle.trim() || selected.title;
-    const response = await fetch(`/api/admin/menus/${encodeURIComponent(selected.id)}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, menu_data: draft }) });
-    const data = await response.json();
-    if (!response.ok) { announce(editMessage, data.error ?? "No se pudieron guardar los cambios.", false); return false; }
-    announce(editMessage, "Borrador guardado. Todavía no cambia el QR.");
-    dirty = false;
-    await loadVersions(data.menu.id);
-    return true;
+    try {
+      const response = await fetch(`/api/admin/menus/${encodeURIComponent(selected.id)}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, menu_data: draft }) });
+      const data = await response.json();
+      if (!response.ok) { announce(editMessage, data.error ?? "No se pudieron guardar los cambios.", false); return false; }
+      dirty = false;
+      await loadVersions(data.menu.id);
+      if (showSuccess) showSuccessModal("Cambios guardados", "El borrador se guardó correctamente. Todavía no cambia la carta del QR.");
+      else announce(editMessage, "Borrador guardado. Todavía no cambia el QR.");
+      return true;
+    } catch {
+      announce(editMessage, "No se pudo conectar para guardar los cambios. Inténtalo de nuevo.", false);
+      return false;
+    } finally {
+      restoreButton();
+    }
   }
 
   function askForConfirmation(options: { eyebrow: string; title: string; description: string; acceptLabel: string; danger?: boolean; icon?: string }) {
     const danger = options.danger ?? true;
+    document.getElementById("confirm-modal-cancel")!.hidden = false;
     document.getElementById("confirm-modal-eyebrow")!.textContent = options.eyebrow;
     document.getElementById("confirm-modal-title")!.textContent = options.title;
     document.getElementById("confirm-modal-description")!.textContent = options.description;
@@ -299,6 +332,23 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fcartas");
     return new Promise<boolean>((resolve) => { resolveConfirmation = resolve; });
   }
 
+  function showSuccessModal(title: string, description: string, eyebrow = "Acción completada") {
+    document.getElementById("confirm-modal-eyebrow")!.textContent = eyebrow;
+    document.getElementById("confirm-modal-title")!.textContent = title;
+    document.getElementById("confirm-modal-description")!.textContent = description;
+    const iconBox = document.getElementById("confirm-modal-icon")!;
+    iconBox.className = "confirm-modal-icon confirm-icon-success";
+    iconBox.innerHTML = icon("check", 24);
+    document.getElementById("confirm-modal-cancel")!.hidden = true;
+    confirmAccept.className = "modal-primary";
+    confirmAccept.innerHTML = `${icon("check")}<span>Listo</span>`;
+    focusBeforeConfirm = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    bodyOverflowBeforeConfirm = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    confirmModal.hidden = false;
+    confirmAccept.focus();
+  }
+
   function finishConfirmation(accepted: boolean) {
     if (confirmModal.hidden) return;
     confirmModal.hidden = true;
@@ -310,7 +360,7 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fcartas");
     resolve?.(accepted);
   }
 
-  async function removeDraft(id: string) {
+  async function removeDraft(id: string, trigger?: HTMLButtonElement) {
     const item = versions.find((v) => v.id === id);
     if (!item || item.is_active) return;
     const accepted = await askForConfirmation({
@@ -322,20 +372,19 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fcartas");
       icon: "trash",
     });
     if (!accepted) return;
-    announce(message, `Eliminando “${item.title}”…`);
-    let response: Response;
-    let data: any;
+    const restoreButton = setButtonBusy(trigger, "Eliminando…");
     try {
-      response = await fetch(`/api/admin/menus/${encodeURIComponent(id)}`, { method: "DELETE" });
-      data = await response.json();
+      const response = await fetch(`/api/admin/menus/${encodeURIComponent(id)}`, { method: "DELETE" });
+      const data = await response.json();
+      if (!response.ok) { announce(message, data.error ?? "No se pudo eliminar el borrador.", false); return; }
+      if (selected?.id === id) { selected = null; draft = []; editorSection.classList.add("hidden"); }
+      await loadVersions();
+      showSuccessModal("Borrador eliminado", `Se eliminó “${data.deleted.title}”. La carta activa del QR no cambió.`, "Eliminación completada");
     } catch {
       announce(message, "No se pudo conectar para eliminar el borrador. Inténtalo de nuevo.", false);
-      return;
+    } finally {
+      restoreButton();
     }
-    if (!response.ok) { announce(message, data.error ?? "No se pudo eliminar el borrador.", false); return; }
-    if (selected?.id === id) { selected = null; draft = []; editorSection.classList.add("hidden"); }
-    announce(message, `Borrador “${data.deleted.title}” eliminado. La carta activa no cambió.`);
-    await loadVersions();
   }
 
   await loadVersions();
@@ -350,8 +399,19 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fcartas");
     const item = versions.find((v) => v.id === button.dataset.id);
     if (!item) return;
     if (dirty && selected?.id !== item.id && !await askForConfirmation({ eyebrow: "Cambios sin guardar", title: "¿Descartar los cambios?", description: "Los cambios que no guardaste se perderán si abres otra carta.", acceptLabel: "Descartar cambios", danger: true, icon: "trash" })) return;
-    if (button.dataset.action === "delete") { await removeDraft(item.id); return; }
-    if (button.dataset.action === "duplicate") { await createCopy(`${item.title} · copia`, item.id); return; }
+    if (button.dataset.action === "delete") { await removeDraft(item.id, button); return; }
+    if (button.dataset.action === "duplicate") { await createCopy(`${item.title} · copia`, item.id, button); return; }
+    if (selected?.id === item.id) {
+      if (editorSection.classList.contains("hidden")) {
+        renderEditor();
+        renderVersions();
+        editorSection.scrollIntoView({ behavior: "smooth", block: "start" });
+      } else {
+        editorSection.classList.add("hidden");
+        renderVersions();
+      }
+      return;
+    }
     loadSelected(item);
     editorSection.scrollIntoView({ behavior: "smooth", block: "start" });
   });
@@ -360,13 +420,22 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fcartas");
     event.preventDefault();
     const title = (document.getElementById("new-title") as HTMLInputElement).value.trim();
     const source = sourceEl.value;
-    const response = await fetch("/api/admin/menus", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, ...(source === "json" ? { source: "json" } : { source_id: source }) }) });
-    const data = await response.json();
-    if (!response.ok) { announce(message, data.error ?? "No se pudo crear el borrador.", false); return; }
-    announce(message, `Borrador “${data.menu.title}” creado. La carta activa sigue igual.`);
-    (document.getElementById("new-title") as HTMLInputElement).value = `${data.menu.title} · copia`;
-    await loadVersions(data.menu.id);
-    editorSection.scrollIntoView({ behavior: "smooth", block: "start" });
+    const form = event.currentTarget as HTMLFormElement;
+    const button = form.querySelector<HTMLButtonElement>('button[type="submit"], button:not([type])') ?? undefined;
+    const restoreButton = setButtonBusy(button, "Creando borrador…");
+    try {
+      const response = await fetch("/api/admin/menus", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, ...(source === "json" ? { source: "json" } : { source_id: source }) }) });
+      const data = await response.json();
+      if (!response.ok) { announce(message, data.error ?? "No se pudo crear el borrador.", false); return; }
+      (document.getElementById("new-title") as HTMLInputElement).value = `${data.menu.title} · copia`;
+      await loadVersions(data.menu.id);
+      editorSection.scrollIntoView({ behavior: "smooth", block: "start" });
+      showSuccessModal("Borrador creado", `Se creó “${data.menu.title}”. La carta activa del QR no cambió.`, "Creación completada");
+    } catch {
+      announce(message, "No se pudo conectar para crear el borrador. Inténtalo de nuevo.", false);
+    } finally {
+      restoreButton();
+    }
   });
 
   (document.getElementById("selected-title-input") as HTMLInputElement).addEventListener("input", () => {
@@ -378,6 +447,8 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fcartas");
   });
   categorySelect.addEventListener("change", () => {
     selectedCategoryIndex = Number(categorySelect.value) || 0;
+    const category = selectedCategory();
+    if (category && !category.oculta) previewPage = category.pagina;
     renderEditor();
   });
   (document.getElementById("preview-page") as HTMLSelectElement).addEventListener("change", () => {
@@ -407,6 +478,7 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fcartas");
       else if (f === "descripcion") item.descripcion = String(value);
       else item.nombre = String(value);
     }
+    if (pi === undefined && f === "pagina" && !c.oculta) previewPage = c.pagina;
     markDirty();
     renderPreview();
   });
@@ -449,23 +521,31 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fcartas");
     dirty = true;
     renderEditor(); renderVersions();
   });
-  document.getElementById("save-menu")!.addEventListener("click", saveDraft);
+  document.getElementById("save-menu")!.addEventListener("click", (event) => saveDraft(event.currentTarget as HTMLButtonElement));
   document.getElementById("publish-menu")!.addEventListener("click", async () => {
     if (!selected || selected.is_active) return;
     if (dirty && !await saveDraft()) return;
     const current = selected;
     if (!await askForConfirmation({ eyebrow: "Publicar carta", title: "¿Cambiar la carta del QR?", description: `“${current.title}” reemplazará la carta que ven ahora tus clientes en el QR.`, acceptLabel: "Publicar en el QR", danger: false, icon: "check" })) return;
-    const response = await fetch(`/api/admin/menus/${encodeURIComponent(current.id)}`, { method: "POST" });
-    const data = await response.json();
-    if (!response.ok) { announce(editMessage, data.error ?? "No se pudo publicar la carta.", false); return; }
-    announce(editMessage, "Carta publicada. El QR ya muestra esta versión.");
-    await loadVersions(data.menu.id);
+    const publishButton = document.getElementById("publish-menu") as HTMLButtonElement;
+    const restoreButton = setButtonBusy(publishButton, "Publicando…");
+    try {
+      const response = await fetch(`/api/admin/menus/${encodeURIComponent(current.id)}`, { method: "POST" });
+      const data = await response.json();
+      if (!response.ok) { announce(editMessage, data.error ?? "No se pudo publicar la carta.", false); return; }
+      await loadVersions(data.menu.id);
+      showSuccessModal("Carta publicada", `“${data.menu.title}” ya es la carta activa del QR.`, "Publicación completada");
+    } catch {
+      announce(editMessage, "No se pudo conectar para publicar la carta. Inténtalo de nuevo.", false);
+    } finally {
+      restoreButton();
+    }
   });
-  document.getElementById("duplicate-menu")!.addEventListener("click", async () => {
+  document.getElementById("duplicate-menu")!.addEventListener("click", async (event) => {
     if (!selected) return;
-    await createCopy(`${selected.title} · copia`, selected.id);
+    await createCopy(`${selected.title} · copia`, selected.id, event.currentTarget as HTMLButtonElement);
   });
-  document.getElementById("delete-menu")!.addEventListener("click", () => { if (selected && !selected.is_active) removeDraft(selected.id); });
+  document.getElementById("delete-menu")!.addEventListener("click", (event) => { if (selected && !selected.is_active) removeDraft(selected.id, event.currentTarget as HTMLButtonElement); });
   document.getElementById("confirm-modal-cancel")!.addEventListener("click", () => finishConfirmation(false));
   document.getElementById("confirm-modal-backdrop")!.addEventListener("click", () => finishConfirmation(false));
   confirmAccept.addEventListener("click", () => finishConfirmation(true));
@@ -480,9 +560,11 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fcartas");
   .cartas-management .field-input { @apply mt-1 w-full min-w-0 rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-sm outline-none transition focus:border-[#873620] focus:ring-2 focus:ring-[#873620]/20 disabled:bg-stone-100; }
   .cartas-management .version-card { @apply flex min-h-40 flex-col justify-between rounded-2xl border border-stone-200 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md; }
   .cartas-management .version-card-active { @apply border-green-700/30 ring-1 ring-green-700/15; }
+  .cartas-management .version-card-selected { @apply border-[#873620]/55 ring-2 ring-[#873620]/20 shadow-md; }
   .cartas-management .status-pill { @apply inline-flex items-center gap-1.5 rounded-full bg-stone-200 px-3 py-1.5 text-[11px] font-bold uppercase tracking-wide text-stone-700; }
   .cartas-management .status-active { @apply bg-green-100 text-green-800; }
   .cartas-management .status-draft { @apply bg-amber-100 text-amber-900; }
+  .cartas-management .status-selected { @apply bg-[#873620]/10 text-[#873620]; }
   .cartas-management .primary-button { @apply rounded-xl bg-[#873620] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#6f2b19] disabled:cursor-not-allowed disabled:opacity-45; }
   .cartas-management .secondary-button { @apply rounded-xl border border-[#873620]/25 bg-white px-3.5 py-2.5 text-sm font-bold text-[#873620] transition hover:bg-[#873620]/5 disabled:cursor-not-allowed disabled:opacity-45; }
   .cartas-management .danger-button { @apply rounded-xl border border-red-200 bg-white px-3.5 py-2.5 text-sm font-bold text-red-700 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-45; }
@@ -494,7 +576,7 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fcartas");
   .cartas-management .version-icon-active { @apply bg-green-100 text-green-700; }
   .cartas-management .card-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
   .cartas-management .card-action { @apply inline-flex min-h-10 min-w-0 items-center justify-center gap-1.5 rounded-xl border border-stone-200 bg-white px-2 py-2 text-xs font-semibold text-stone-700 transition hover:border-[#873620]/30 hover:bg-[#873620]/5; }
-  .cartas-management .card-action-main { @apply border-[#873620]/20 bg-[#873620]/5 text-[#873620]; }
+  .cartas-management .card-action-main { @apply border-[#873620]/20 bg-[#873620]/5 text-[#873620] transition-transform duration-150 active:scale-[.97] motion-reduce:transition-none; }
   .cartas-management .card-action-danger { @apply border-red-100 text-red-700 hover:border-red-200 hover:bg-red-50; }
   .cartas-management .card-action .lucide-icon { width: 1rem; height: 1rem; }
   .cartas-management .card-action span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -522,6 +604,7 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fcartas");
   .cartas-management .confirm-modal-icon { @apply grid size-12 shrink-0 place-items-center rounded-2xl; }
   .cartas-management .confirm-icon-danger { @apply bg-red-100 text-red-700; }
   .cartas-management .confirm-icon-brand { @apply bg-[#873620]/10 text-[#873620]; }
+  .cartas-management .confirm-icon-success { @apply bg-green-100 text-green-700; }
   .cartas-management .confirm-modal-icon svg { width: 1.5rem; height: 1.5rem; }
   .cartas-management .modal-cancel { @apply min-h-11 rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-sm font-bold text-stone-700 transition hover:bg-stone-50; }
   .cartas-management .modal-delete { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-red-700 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-red-800 disabled:cursor-wait disabled:opacity-70; }
