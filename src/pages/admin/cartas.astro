@@ -95,6 +95,8 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fcartas");
 </AdminShell>
 
 <script>
+  import { formatLimaDateTime } from "../../lib/date-time";
+
   type EditableItem = { nombre: string; descripcion?: string; precio?: number; variantes?: { etiqueta: string; precio: number }[] };
   type EditableCategory = { titulo: string; pagina: number; oculta?: boolean; subtitulo?: string; entradas?: string[]; columnas?: string[]; platos: EditableItem[] };
   type MenuVersion = { id: string; title: string; menu_data: EditableCategory[]; is_active: boolean; created_at: string; updated_at: string };
@@ -164,7 +166,7 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fcartas");
     cardsEl.innerHTML = orderedVersions.map((v) => {
       const isSelected = editorOpen && v.id === selected?.id;
       return `<article class="version-card ${v.is_active ? "version-card-active" : ""} ${isSelected ? "version-card-selected" : ""}" ${isSelected ? 'aria-current="true"' : ""}>
-      <div class="flex items-start gap-3"><span class="version-icon ${v.is_active ? "version-icon-active" : ""}">${icon(v.is_active ? "check" : "copy")}</span><div class="min-w-0 flex-1"><div class="flex flex-wrap items-center gap-2"><h3 class="min-w-0 flex-1 truncate font-display text-base font-semibold text-stone-900">${esc(v.title)}</h3>${isSelected ? `<span class="status-pill status-selected">${v.is_active ? "Viendo carta" : "Editando"}</span>` : ""}<span class="status-pill ${v.is_active ? "status-active" : "status-draft"}">${v.is_active ? "Activa en QR" : "Borrador"}</span></div><p class="mt-1 text-xs text-stone-500">${v.menu_data.length} categorías · actualizada ${new Intl.DateTimeFormat("es-PE", { dateStyle: "short", timeStyle: "short" }).format(new Date(v.updated_at))}</p></div></div>
+       <div class="flex items-start gap-3"><span class="version-icon ${v.is_active ? "version-icon-active" : ""}">${icon(v.is_active ? "check" : "copy")}</span><div class="min-w-0 flex-1"><div class="flex flex-wrap items-center gap-2"><h3 class="min-w-0 flex-1 truncate font-display text-base font-semibold text-stone-900">${esc(v.title)}</h3>${isSelected ? `<span class="status-pill status-selected">${v.is_active ? "Viendo carta" : "Editando"}</span>` : ""}<span class="status-pill ${v.is_active ? "status-active" : "status-draft"}">${v.is_active ? "Activa en QR" : "Borrador"}</span></div><p class="mt-1 text-xs text-stone-500">${v.menu_data.length} categorías · actualizada ${formatLimaDateTime(v.updated_at)}</p></div></div>
       <div class="card-actions mt-4"><button type="button" class="card-action card-action-main" data-action="edit" data-id="${esc(v.id)}">${icon(v.is_active ? "eye" : "edit")}<span>${v.is_active ? "Ver carta" : "Editar"}</span></button><button type="button" class="card-action" data-action="duplicate" data-id="${esc(v.id)}">${icon("copy")}<span>Duplicar</span></button>${v.is_active ? `<span class="card-current">${icon("check")}<span>En el QR</span></span>` : `<button type="button" class="card-action card-action-danger" data-action="delete" data-id="${esc(v.id)}">${icon("trash")}<span>Eliminar</span></button>`}</div>
     </article>`;
     }).join("") || '<p class="empty-state">Aún no hay cartas guardadas. El QR sigue mostrando el JSON actual.</p>';
@@ -214,7 +216,7 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fcartas");
           <div><p class="text-xs font-bold uppercase tracking-wide text-stone-500">Categoría ${selectedCategoryIndex + 1} de ${draft.length}</p><h4 class="font-display text-lg font-semibold text-[#873620]">${esc(c.titulo || "Nueva categoría")}</h4></div>
           <div class="flex gap-1"><button type="button" class="mini-button" data-a="cup" title="Subir categoría" ${active ? "disabled" : ""}>↑</button><button type="button" class="mini-button" data-a="cdown" title="Bajar categoría" ${active ? "disabled" : ""}>↓</button><button type="button" class="mini-button mini-danger" data-a="cdel" ${active ? "disabled" : ""}>Eliminar sección</button></div>
         </div>
-        <div class="grid gap-3 sm:grid-cols-[minmax(0,1fr)_7rem]">
+        <div class="category-fields">
           <label class="field-label">Nombre de la categoría<input class="field-input" data-f="titulo" value="${esc(c.titulo)}" ${active ? "disabled" : ""}></label>
           <label class="field-label">Página del libro<input class="field-input" type="number" min="1" data-f="pagina" value="${c.pagina}" ${active ? "disabled" : ""}></label>
         </div>
@@ -582,6 +584,11 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fcartas");
   .cartas-management .card-action span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .cartas-management .card-current { @apply inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-green-50 px-2 text-xs font-semibold text-green-800; }
   .cartas-management .category-editor-card, .cartas-management .product-editor-card { @apply w-full min-w-0 rounded-2xl border border-stone-200 bg-white p-3 sm:p-4; }
+  .cartas-management .category-editor-card { container-type: inline-size; }
+  .cartas-management .category-fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; min-width: 0; }
+  @container (min-width: 520px) {
+    .cartas-management .category-fields { grid-template-columns: minmax(0, 1fr) minmax(7rem, 9rem); align-items: end; }
+  }
   .cartas-management .product-editor-card { container-type: inline-size; }
   .cartas-management .field-label { min-width: 0; }
   .cartas-management .product-fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; min-width: 0; }

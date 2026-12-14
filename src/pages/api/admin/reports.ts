@@ -13,8 +13,8 @@ export async function GET({ request, cookies }: { request: Request; cookies: imp
   const from = params.get("from") ?? "";
   const to = params.get("to") ?? "";
   if (!validDate(from) || !validDate(to) || from > to
-    || (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) > 366 * 86_400_000) {
-    return json({ error: "Selecciona un rango válido de hasta un año." }, 400);
+    || (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) > 30 * 86_400_000) {
+    return json({ error: "Selecciona un rango válido de hasta 31 días." }, 400);
   }
   const start = limaMidnight(from);
   const end = new Date(limaMidnight(to).getTime() + 86_400_000);
@@ -64,5 +64,21 @@ export async function POST({ request, cookies }: { request: Request; cookies: im
     p_clock_in: body.clock_in, p_clock_out: body.clock_out, p_reason: body.reason.trim(),
   });
   if (error) return json({ error: "No se pudo corregir el turno. Revisa que la salida sea posterior a la entrada." }, 400);
+  return json({ ok: true });
+}
+
+export async function DELETE({ request, cookies }: { request: Request; cookies: import("astro").AstroCookies }) {
+  if (!isSameOrigin(request)) return json({ error: "Solicitud no permitida." }, 403);
+  const auth = await getAdmin(cookies, request);
+  if (!auth) return json({ error: "No autorizado." }, 401);
+  const body = await readJson(request);
+  if (!body || typeof body.id !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(body.id)
+    || typeof body.reason !== "string" || body.reason.trim().length < 3 || body.reason.length > 1000) {
+    return json({ error: "Indica una marcación válida y un motivo de al menos tres caracteres." }, 400);
+  }
+  const { error } = await auth.db.rpc("admin_delete_attendance", {
+    p_actor: auth.user.id, p_attendance_id: body.id, p_reason: body.reason.trim(),
+  });
+  if (error) return json({ error: "No se pudo borrar la marcación. Puede que ya haya sido eliminada." }, 400);
   return json({ ok: true });
 }

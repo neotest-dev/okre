@@ -37,7 +37,10 @@ export async function GET({ cookies, request }: { cookies: import("astro").Astro
   return json({
     date: today, activeEmployees: employees.count ?? 0, present: open.data?.length ?? 0,
     openShifts: open.data?.length ?? 0,
-    closedToday: (todayShifts.data ?? []).filter((s: any) => !!s.clock_out && new Date(s.clock_out).getTime() >= todayStart.getTime()).length,
+    closedToday: (todayShifts.data ?? []).filter((s: any) => {
+      const clockOut = s.clock_out ? new Date(s.clock_out).getTime() : 0;
+      return clockOut >= todayStart.getTime() && clockOut < tomorrow.getTime();
+    }).length,
     todayHours: Number(todayHours.toFixed(2)), weekHours: Number(weekHours.toFixed(2)),
     open: open.data ?? [], recent: recent.data ?? [],
   });

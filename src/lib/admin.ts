@@ -1,5 +1,6 @@
 import type { AstroCookies } from "astro";
 import { createAuthClient, createDatabaseClient } from "./supabase";
+import { formatLimaDateTime } from "./date-time";
 
 export async function getAdmin(cookies: AstroCookies, request: Request) {
   const auth = createAuthClient(cookies, request);
@@ -56,14 +57,11 @@ export function limaMidnight(date: string) {
 export function weekStartLima(date = new Date()) {
   const ymd = limaDate(date);
   const limaDateObj = new Date(`${ymd}T12:00:00.000Z`);
-  const weekday = (limaDateObj.getUTCDay() + 6) % 7;
+  const weekday = limaDateObj.getUTCDay();
   limaDateObj.setUTCDate(limaDateObj.getUTCDate() - weekday);
   return limaDateObj.toISOString().slice(0, 10);
 }
 
 export function formatLima(iso: string | null) {
-  if (!iso) return "—";
-  return new Intl.DateTimeFormat("es-PE", {
-    timeZone: "America/Lima", dateStyle: "short", timeStyle: "short",
-  }).format(new Date(iso));
+  return iso ? formatLimaDateTime(iso) : "—";
 }

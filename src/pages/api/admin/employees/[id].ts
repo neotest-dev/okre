@@ -21,3 +21,24 @@ export async function PATCH({ request, cookies, params }: { request: Request; co
   if (error) return json({ error: error.message.includes("pin_already_in_use") ? "Ese PIN ya está asignado." : "No se pudo actualizar el trabajador." }, 400);
   return json({ employee: { id: data.id, full_name: data.full_name, role: data.role, active: data.active, hired_on: data.hired_on } });
 }
+
+export async function DELETE({ request, cookies, params }: { request: Request; cookies: import("astro").AstroCookies; params: { id?: string } }) {
+  if (!isSameOrigin(request)) return json({ error: "Solicitud no permitida." }, 403);
+  const auth = await getAdmin(cookies, request);
+  if (!auth) return json({ error: "No autorizado." }, 401);
+  const body = await readJson(request);
+  if (!body || !params.id || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(params.id)
+    || typeof body.reason !== "string" || body.reason.trim().length < 3 || body.reason.length > 1000) {
+    return json({ error: "Indica un trabajador válido y un motivo de al menos tres caracteres." }, 400);
+  }
+  const { error } = await auth.db.rpc("admin_delete_employee", {
+    p_actor: auth.user.id, p_employee_id: params.id, p_reason: body.reason.trim(),
+  });
+  if (error) {
+    if (error.message.includes("employee_has_attendance")) return json({ error: "Este trabajador tiene marcaciones históricas y no se puede eliminar. Desactívalo para conservar su historial." }, 409);
+    if (error.message.includes("employee_has_payments")) return json({ error: "Este trabajador tiene pagos registrados y no se puede eliminar. Desactívalo para conservar su historial." }, 409);
+    if (error.message.includes("employee_not_found")) return json({ error: "El trabajador ya no existe." }, 404);
+    return json({ error: "No se pudo eliminar el trabajador." }, 400);
+  }
+  return json({ ok: true });
+}

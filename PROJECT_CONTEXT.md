@@ -116,6 +116,11 @@ Las migraciones se ejecutan **manualmente** en Supabase SQL Editor y en orden:
 1. `202612090001_attendance_mvp.sql`: administradores, personal, PIN bcrypt, dispositivos autorizados, asistencia, pagos, auditoría, rate limit y funciones administrativas.
 2. `202612090002_menu_versions.sql`: tabla de versiones de cartas, políticas y RPC de creación/guardado/publicación.
 3. `202612090003_delete_menu_draft.sql`: RPC de borrado auditado de borradores.
+4. `202612140001_attendance_shift_windows.sql`: valida ventanas de entrada/salida de turnos día y noche.
+5. `202612140002_admin_delete_attendance.sql`: permite borrar marcaciones desde administración y guardar su respaldo/motivo en auditoría.
+6. `202612140003_admin_delete_employee.sql`: permite borrar personal sin historial de asistencia/pagos y registra la operación en auditoría.
+7. `202612140004_admin_delete_device.sql`: permite eliminar dispositivos conservando marcaciones/auditoría anteriores.
+8. `202612140005_flexible_attendance_windows.sql`: permite marcar entrada/salida en cualquier punto de la ventana de cada turno y verifica identidad PIN antes de registrar.
 
 La aplicación y el build no ejecutan migraciones. El estado anotado en `supabase/README.md` indica que no se habían aplicado; confirmar el entorno real de Supabase antes de asumirlo o repetir una operación. El primer administrador también se crea manualmente en Auth y luego se registra en `admin_users` con `supabase/bootstrap-admin.example.sql` ya completado con los datos reales.
 
@@ -123,10 +128,10 @@ Astro se despliega en Vercel. Configurar allí las tres variables, manteniendo l
 
 ## Asistencia y panel
 
-- `/asistencia` requiere una cookie HttpOnly de un dispositivo autorizado. El administrador autoriza cada kiosco desde `/admin`.
-- El personal tiene PIN único de seis dígitos. El hash bcrypt se almacena y compara en SQL; el PIN nunca se devuelve al navegador.
-- El endpoint `/api/attendance` recibe PIN y acción (`in`/`out`). La función SQL valida dispositivo, PIN, limitación de intentos y evita turnos abiertos duplicados.
-- El área admin ofrece resumen, personal, reportes, correcciones de turnos, exportación y estado de pago. Revisar `src/pages/admin/` y `src/pages/api/admin/` para rutas concretas.
+- `/asistencia` requiere una cookie HttpOnly de un dispositivo autorizado. El administrador autoriza cada kiosco desde `/admin`. La cookie del kiosco es independiente de la sesión de administración; logout la conserva y redirige a `/asistencia` si está presente.
+- El personal tiene PIN único de seis dígitos. El hash bcrypt se almacena y compara en SQL; el PIN nunca se devuelve al navegador. El kiosco verifica el PIN y muestra nombre/cargo antes de habilitar los botones de entrada/salida.
+- El endpoint `/api/attendance` recibe PIN y acción (`identify`, `in`/`out`). La función SQL valida dispositivo, PIN, limitación de intentos, ventanas de marcación del turno y evita turnos abiertos duplicados. Día: entrada y salida permitidas 08:00–17:00. Noche: entrada y salida permitidas 17:30–00:30 (hora de Lima); la salida requiere entrada abierta previa. Las horas se muestran en hora local de Lima con indicador a. m./p. m.
+- El área admin ofrece resumen de asistencia, personal con dashboard/filtro y eliminación auditada limitada a trabajadores sin historial, reportes diario/semanal/mensual, filtros por persona/cargo/estado/origen, corrección y borrado de turnos con motivo/auditoría, exportación XLSX con hojas de resumen/detalle/pagos y versión PDF con las mismas secciones. El dashboard permite revocar o eliminar kioscos; eliminar conserva turnos/auditoría y quita el registro/token del equipo. Las horas semanales del resumen usan semana domingo-sábado. Las pestañas de periodo solo rellenan fechas; la consulta de reportes se ejecuta al aplicar filtros y limita los rangos a 31 días. La semana de reportes y pagos empieza el domingo y termina el sábado. El estado de pago se relaciona al periodo y muestra turnos/horas; no calcula montos salariales sin tarifas configuradas. Revisar `src/pages/admin/` y `src/pages/api/admin/` para rutas concretas.
 - Las tablas tienen RLS y las operaciones con privilegios se encapsulan en funciones SQL autorizadas para `service_role`.
 
 ## Desarrollo y comprobaciones

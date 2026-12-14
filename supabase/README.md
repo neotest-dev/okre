@@ -30,9 +30,19 @@ administrativas y valida la cookie revocable del kiosco antes de aceptar un PIN.
    - `supabase/migrations/202612090001_attendance_mvp.sql`
    - `supabase/migrations/202612090002_menu_versions.sql`
    - `supabase/migrations/202612090003_delete_menu_draft.sql`
+   - `supabase/migrations/202612140001_attendance_shift_windows.sql`
+   - `supabase/migrations/202612140002_admin_delete_attendance.sql`
+   - `supabase/migrations/202612140003_admin_delete_employee.sql`
+   - `supabase/migrations/202612140004_admin_delete_device.sql`
+   - `supabase/migrations/202612140005_flexible_attendance_windows.sql`
 3. Comprueba que terminan sin errores. La primera crea asistencia y
    administradores; la segunda agrega versiones de carta y publicación; la
-   tercera habilita eliminar borradores con registro de auditoría. No crean
+   tercera habilita eliminar borradores con registro de auditoría; la cuarta
+   limita las marcaciones a las ventanas de los turnos día/noche; la quinta
+   permite borrar turnos con motivo y respaldo en auditoría; la sexta permite
+   eliminar personal sin historial de turnos/pagos y audita el motivo; la séptima
+   permite eliminar equipos conservando marcaciones y auditoría histórica; la octava
+   actualiza las ventanas flexibles y verifica la identidad PIN antes de marcar. No crean
    usuarios ni datos demo.
 
 No ejecutes la migración si no has revisado primero el SQL. La aplicación no la
@@ -76,19 +86,35 @@ el JSON de respaldo. El JSON no se sobrescribe al crear o editar borradores.
    autorizada, pulsa **Ingresar como administrador**.
 2. Después del login, en el dashboard escribe un nombre identificable (por
    ejemplo, `Tablet caja`) y pulsa **Autorizar este equipo**. Se guardará una
-   cookie HttpOnly y se abrirá el puesto de asistencia.
+   cookie HttpOnly y se abrirá el puesto de asistencia. Esa autorización queda
+   separada de la sesión administrativa y persiste al cerrar sesión; al salir
+   desde el panel en un equipo autorizado, se regresa al puesto `/asistencia`.
 3. Para autorizar la computadora además de la tablet, repite el proceso en esa
    computadora. Cada equipo tendrá su propio acceso revocable.
 4. En `/admin/personal`, crea a los trabajadores y asigna PIN únicos de seis
    dígitos. Los PIN se guardan con bcrypt vía `pgcrypto`; nunca se devuelven al
    navegador.
-5. En cada dispositivo autorizado, el trabajador usa su PIN y el botón
-   **Entrada** o **Salida**. Se acepta salida después de medianoche; un índice
-   y bloqueo transaccional evitan turnos abiertos duplicados incluso entre
-   equipos.
+5. En cada dispositivo autorizado, el trabajador ingresa su PIN; el kiosco muestra
+   nombre y cargo para confirmar identidad. Después pulsa **Entrada** o **Salida**.
+   Turno día: ambos registros se permiten de 08:00 a 17:00. Turno noche: ambos
+   registros se permiten de 17:30 a 00:30, cruzando medianoche. La salida siempre
+   requiere una entrada abierta anterior. Las ventanas se validan en la base de
+   datos; un índice y bloqueo transaccional evitan turnos abiertos duplicados.
+   La asistencia, los reportes y las pantallas administrativas muestran hora local
+   con indicador a. m./p. m.
 
-El dashboard en `/admin` permite revocar un kiosco. Reportes, correcciones con
-motivo, CSV, impresión y estado de pago por periodo están en `/admin/reportes`.
+El dashboard en `/admin` permite revocar o eliminar un kiosco. Revocar conserva
+la ficha pero bloquea nuevas marcaciones; eliminar quita el equipo de la lista
+y deja intactas las marcaciones/auditoría anteriores. En `/admin/personal` se
+pueden eliminar registros sin turnos o pagos asociados; los que tienen historial
+se desactivan para preservar la integridad de reportes/auditoría. Reportes diario, semanal y
+mensual, filtros por trabajador/cargo/estado/origen, correcciones con motivo,
+exportación XLSX (resumen, detalle y pagos), PDF mediante el diálogo de
+impresión, borrado administrativo de marcaciones con motivo/auditoría y estado
+de pago diario/semanal/mensual están en
+`/admin/reportes`. El pago muestra turnos y horas del periodo, pero no calcula
+montos salariales porque no hay tarifas por trabajador definidas.
+La semana de reportes y pagos empieza el domingo y termina el sábado.
 
 ## 6. Probar localmente
 

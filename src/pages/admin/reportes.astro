@@ -8,72 +8,125 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Freportes");
 ---
 
 <AdminShell title="Reportes y pagos" adminName={auth.admin.full_name}>
-  <section class="mb-5 rounded-2xl bg-[#f8f3ed] p-5 shadow-sm sm:p-6">
-    <div class="flex flex-wrap gap-2" id="presets">
-      <button data-range="day" class="preset">Diario</button><button data-range="week" class="preset">Semanal</button>
-      <button data-range="month" class="preset">Mensual</button><button data-range="quarter" class="preset">Trimestral</button>
+  <section class="report-filters mb-5 rounded-3xl border border-[#873620]/10 bg-[#fffdfb] p-5 shadow-sm sm:p-6">
+    <div class="mb-4"><h2 class="font-display text-xl font-semibold text-[#873620]">Filtros del reporte</h2><p class="mt-1 text-sm text-stone-600">Elige un periodo y filtra los turnos por trabajador, cargo o estado.</p></div>
+    <div class="flex flex-wrap gap-2" id="presets" role="group" aria-label="Tipo de reporte">
+      <button type="button" data-range="day" class="preset" aria-pressed="false">Diario</button><button type="button" data-range="week" class="preset" aria-pressed="false">Semanal</button>
+      <button type="button" data-range="month" class="preset" aria-pressed="true">Mensual</button>
     </div>
-    <form id="filters" class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+    <form id="filters" class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
       <label class="field-label">Desde<input id="from" type="date" class="field-input" required /></label>
       <label class="field-label">Hasta<input id="to" type="date" class="field-input" required /></label>
       <label class="field-label">Trabajador<select id="employee" class="field-input"><option value="">Todos</option></select></label>
       <label class="field-label">Cargo<select id="role" class="field-input"><option value="">Todos</option><option>Cocinero</option><option>Ayudante de cocina</option><option>Mesero</option><option>Cajero</option><option>Otros</option></select></label>
-      <div class="flex items-end gap-2"><button class="min-h-11 flex-1 rounded-xl bg-[#873620] px-4 font-bold text-white">Aplicar filtros</button></div>
+      <label class="field-label">Estado del turno<select id="shift-status" class="field-input"><option value="all">Todos</option><option value="open">Abierto · sin salida</option><option value="closed">Completado</option></select></label>
+      <label class="field-label">Origen<select id="shift-source" class="field-input"><option value="all">Todos</option><option value="kiosk">Marcado con PIN</option><option value="admin_correction">Corregido por admin</option></select></label>
+      <div class="sm:col-span-2 xl:col-span-3"><button class="min-h-11 w-full rounded-xl bg-[#873620] px-5 font-bold text-white shadow-sm transition hover:bg-[#6f2b19] sm:w-auto">Aplicar filtros</button></div>
     </form>
     <p id="report-message" class="mt-3 text-sm font-semibold" role="status"></p>
   </section>
 
   <section class="mb-5 rounded-2xl bg-[#f8f3ed] p-5 shadow-sm sm:p-6">
-    <div class="mb-3 flex flex-wrap items-center justify-between gap-3"><div><h2 class="font-display text-xl font-semibold text-[#873620]">Resumen por trabajador</h2><p class="text-sm text-stone-600">Días asistidos, turnos y horas del periodo seleccionado.</p></div><div class="flex gap-2"><button id="csv" class="secondary-button">Exportar CSV</button><button id="print" class="secondary-button">Imprimir</button></div></div>
+    <div class="mb-3 flex flex-wrap items-center justify-between gap-3"><div><h2 class="font-display text-xl font-semibold text-[#873620]">Resumen por trabajador</h2><p class="text-sm text-stone-600">Días asistidos, turnos y horas del periodo seleccionado.</p></div><div class="report-actions flex flex-wrap gap-2"><button id="xlsx" type="button" class="secondary-button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13l4 5m0-5-4 5m8-5v5"/></svg>Descargar XLSX</button><button id="print" type="button" class="secondary-button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v8H6z"/></svg>Guardar PDF</button></div></div>
     <div class="overflow-x-auto"><table class="data-table"><thead><tr><th>Trabajador</th><th>Cargo</th><th>Días</th><th>Turnos</th><th>Horas</th></tr></thead><tbody id="summary"><tr><td colspan="5">Selecciona un periodo.</td></tr></tbody></table></div>
   </section>
 
-  <section class="mb-5 rounded-2xl bg-[#f8f3ed] p-5 shadow-sm sm:p-6">
-    <h2 class="mb-3 font-display text-xl font-semibold text-[#873620]">Detalle de turnos</h2>
-    <div class="overflow-x-auto"><table class="data-table"><thead><tr><th>Trabajador</th><th>Cargo</th><th>Entrada</th><th>Salida</th><th>Horas</th><th>Origen</th><th></th></tr></thead><tbody id="shift-rows"><tr><td colspan="7">Cargando…</td></tr></tbody></table></div>
+  <section class="shift-detail mb-5 rounded-3xl border border-[#873620]/10 bg-[#fffdfb] p-4 shadow-sm sm:p-5">
+    <div class="mb-4 flex flex-wrap items-center gap-3">
+      <span class="grid size-12 shrink-0 place-items-center rounded-xl bg-[#873620]/[.07] text-[#873620]"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span>
+      <div class="min-w-0 flex-1"><h2 class="font-display text-xl font-semibold text-stone-950 sm:text-2xl">Detalle de turnos</h2><p class="mt-0.5 text-sm text-stone-600">Consulta y corrige los turnos del periodo.</p></div>
+    </div>
+    <div class="mb-4 grid gap-2.5 md:grid-cols-3">
+      <article class="shift-summary-card"><span class="shift-summary-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z"/></svg></span><div class="min-w-0"><p class="text-sm text-stone-600">Trabajador</p><p id="shift-employee-summary" class="truncate text-lg font-bold text-stone-950">Todos</p></div></article>
+      <article class="shift-summary-card"><span class="shift-summary-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16M2 12h20"/></svg></span><div class="min-w-0"><p class="text-sm text-stone-600">Cargo</p><p id="shift-role-summary" class="truncate text-lg font-bold text-stone-950">Todos</p></div></article>
+      <article class="shift-summary-card"><span class="shift-summary-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5M3 17l9 5 9-5"/></svg></span><div class="min-w-0"><p class="text-sm text-stone-600">Turnos registrados</p><p id="shift-count-summary" class="text-lg font-bold text-stone-950">0</p></div></article>
+    </div>
+    <div class="overflow-x-auto rounded-2xl border border-stone-200">
+      <table class="shift-table"><thead><tr><th>#</th><th>Fecha</th><th>Entrada</th><th>Salida</th><th>Horas</th><th>Origen</th><th>Acciones</th></tr></thead><tbody id="shift-rows"><tr><td colspan="7">Cargando…</td></tr></tbody></table>
+    </div>
   </section>
 
-  <section class="rounded-2xl bg-[#f8f3ed] p-5 shadow-sm sm:p-6">
-    <h2 class="font-display text-xl font-semibold text-[#873620]">Estado de pago del periodo</h2>
-    <p class="mt-1 text-sm text-stone-600">Solo registra si el periodo está pagado o pendiente; no calcula montos ni remuneraciones.</p>
-    <label class="field-label mt-4 block">Observación opcional<input id="payment-note" maxlength="1000" class="field-input" placeholder="Ej.: pago en efectivo" /></label>
-    <p id="payment-message" class="mt-2 text-sm font-semibold" role="status"></p>
-    <div id="payments" class="mt-2 divide-y divide-stone-200"></div>
+  <section class="payment-section rounded-3xl border border-[#873620]/10 bg-[#fffdfb] p-5 shadow-sm sm:p-6">
+    <div class="mb-4"><h2 class="font-display text-xl font-semibold text-[#873620]">Pagos por periodo</h2><p class="mt-1 text-sm text-stone-600">Marca como pagado por día, semana o mes. Cada registro muestra los turnos y horas incluidos; no calcula montos salariales.</p></div>
+    <label class="field-label mb-4 block max-w-xl">Nota del pago (opcional)<input id="payment-note" maxlength="1000" class="field-input" placeholder="Ej.: pagado en efectivo" /></label>
+    <p id="payment-message" class="mb-3 text-sm font-semibold" role="status" aria-live="polite"></p>
+    <div id="payments" class="grid gap-3 lg:grid-cols-2"></div>
   </section>
+
+  <dialog id="delete-shift-modal" class="delete-shift-modal rounded-3xl border border-stone-200 bg-[#fffdfb] p-0 shadow-2xl">
+    <form id="delete-shift-form" class="p-6 sm:p-7">
+      <div class="flex items-start gap-3"><span class="grid size-11 shrink-0 place-items-center rounded-2xl bg-red-50 text-red-700"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m5 5v6m4-6v6"/></svg></span><div><h2 class="font-display text-xl font-semibold text-stone-900">Borrar marcación</h2><p class="mt-1 text-sm leading-relaxed text-stone-600">Se eliminará el turno de <b id="delete-shift-name"></b>, del <span id="delete-shift-date"></span>. La acción quedará registrada en auditoría.</p></div></div>
+      <label class="mt-5 block text-sm font-semibold text-stone-800">Motivo del borrado <span class="text-red-700">*</span><textarea name="reason" required minlength="3" maxlength="1000" rows="3" class="mt-1.5 block w-full rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-sm font-normal outline-none focus:border-red-600 focus:ring-2 focus:ring-red-600/15" placeholder="Ej.: marcación duplicada o registro incorrecto."></textarea></label>
+      <p id="delete-shift-message" class="mt-3 min-h-5 text-sm font-semibold" role="status" aria-live="polite"></p>
+      <div class="mt-4 flex flex-col-reverse justify-end gap-2 sm:flex-row"><button id="cancel-delete-shift" type="button" class="rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-sm font-bold text-stone-700 hover:bg-stone-50">Cancelar</button><button id="confirm-delete-shift" type="submit" class="inline-flex items-center justify-center gap-2 rounded-xl bg-red-700 px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-red-800"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6"/></svg>Borrar definitivamente</button></div>
+    </form>
+  </dialog>
 </AdminShell>
 
 <script>
+  import { formatLimaClock, formatLimaDateTime } from "../../lib/date-time";
+
   const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
   const inputLima = (iso: string | null) => {
     if (!iso) return "";
     return new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Lima", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(iso)).replace(" ", "T");
   };
-  const limaText = (iso: string | null) => iso ? new Intl.DateTimeFormat("es-PE", { timeZone: "America/Lima", dateStyle: "short", timeStyle: "short" }).format(new Date(iso)) : "—";
+  const limaText = (iso: string | null) => iso ? formatLimaDateTime(iso) : "—";
+  const limaDate = (iso: string) => new Intl.DateTimeFormat("es-PE", { timeZone: "America/Lima", day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(iso));
+  const limaTime = (iso: string | null) => iso ? formatLimaClock(iso) : "Pendiente";
   const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Lima", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
   const fromEl = document.getElementById("from") as HTMLInputElement;
   const toEl = document.getElementById("to") as HTMLInputElement;
   const todayDate = today();
+  let periodType = "month";
   fromEl.value = todayDate.slice(0, 8) + "01";
-  toEl.value = todayDate;
+  toEl.value = new Date(Date.UTC(Number(todayDate.slice(0, 4)), Number(todayDate.slice(5, 7)), 0)).toISOString().slice(0, 10);
   const filters = document.getElementById("filters") as HTMLFormElement;
+  const employeeSelect = document.getElementById("employee") as HTMLSelectElement;
+  const roleSelect = document.getElementById("role") as HTMLSelectElement;
   const status = document.getElementById("report-message")!;
   let employees: any[] = [];
   let report: any = { shifts: [], payments: [] };
   let summaries: any[] = [];
+  let appliedPeriodType = periodType;
+  let filtersDirty = false;
+  let shiftStatusFilter = "all";
+  let shiftSourceFilter = "all";
+
+  const markFiltersPending = (message = "Hay filtros sin aplicar. Pulsa «Aplicar filtros» para consultar el reporte.") => {
+    filtersDirty = true;
+    status.textContent = message;
+  };
+
+  const filteredShifts = () => report.shifts.filter((shift: any) =>
+    (shiftStatusFilter === "all" || (shiftStatusFilter === "open" ? !shift.clock_out : Boolean(shift.clock_out)))
+    && (shiftSourceFilter === "all" || shift.source === shiftSourceFilter));
 
   const setRange = (kind: string) => {
     const d = todayDate;
-    if (kind === "day") fromEl.value = d;
+    periodType = kind;
+    if (kind === "day") { fromEl.value = d; toEl.value = d; }
     if (kind === "week") {
-      const t = new Date(`${d}T12:00:00Z`); t.setUTCDate(t.getUTCDate() - ((t.getUTCDay() + 6) % 7)); fromEl.value = t.toISOString().slice(0, 10);
+      const t = new Date(`${d}T12:00:00Z`); t.setUTCDate(t.getUTCDate() - t.getUTCDay());
+      fromEl.value = t.toISOString().slice(0, 10); t.setUTCDate(t.getUTCDate() + 6); toEl.value = t.toISOString().slice(0, 10);
     }
-    if (kind === "month") fromEl.value = d.slice(0, 8) + "01";
-    if (kind === "quarter") { const month = Number(d.slice(5, 7)); fromEl.value = `${d.slice(0, 4)}-${String(Math.floor((month - 1) / 3) * 3 + 1).padStart(2, "0")}-01`; }
-    toEl.value = d;
+    if (kind === "month") {
+      fromEl.value = d.slice(0, 8) + "01";
+      toEl.value = new Date(Date.UTC(Number(d.slice(0, 4)), Number(d.slice(5, 7)), 0)).toISOString().slice(0, 10);
+    }
+    document.querySelectorAll<HTMLButtonElement>("#presets [data-range]").forEach((preset) => {
+      const selected = preset.dataset.range === kind;
+      preset.setAttribute("aria-pressed", String(selected));
+      preset.classList.toggle("preset-active", selected);
+    });
   };
+  setRange("month");
   document.getElementById("presets")!.addEventListener("click", (event) => {
     const button = (event.target as HTMLElement).closest<HTMLButtonElement>("[data-range]");
-    if (button) { setRange(button.dataset.range!); filters.requestSubmit(); }
+    if (button) {
+      setRange(button.dataset.range!);
+      markFiltersPending(`Periodo ${button.textContent?.trim().toLowerCase()} seleccionado. Pulsa «Aplicar filtros» para consultar los datos.`);
+    }
   });
 
   async function loadEmployees() {
@@ -81,9 +134,15 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Freportes");
     const data = await response.json();
     if (!response.ok) throw new Error(data.error ?? "No se pudo cargar personal.");
     employees = data.employees;
-    const select = document.getElementById("employee") as HTMLSelectElement;
-    select.innerHTML = '<option value="">Todos</option>' + employees.map((e) => `<option value="${esc(e.id)}">${esc(e.full_name)}</option>`).join("");
+    employeeSelect.innerHTML = '<option value="">Todos los trabajadores</option>' + employees.map((e) => `<option value="${esc(e.id)}">${esc(e.full_name)}</option>`).join("");
   }
+  employeeSelect.addEventListener("change", () => {
+    const employee = employees.find((item) => item.id === employeeSelect.value);
+    roleSelect.value = employee?.role ?? "";
+    roleSelect.disabled = Boolean(employee);
+    markFiltersPending();
+  });
+  roleSelect.addEventListener("change", () => markFiltersPending());
 
   function renderSummary() {
     const byId = new Map<string, any>();
@@ -92,7 +151,7 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Freportes");
       if (roleFilter && employee.role !== roleFilter) continue;
       byId.set(employee.id, { employee, days: new Set<string>(), shifts: 0, hours: 0 });
     }
-    for (const shift of report.shifts) {
+    for (const shift of filteredShifts()) {
       const entry = byId.get(shift.employee_id);
       if (!entry) continue;
       const shiftDay = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Lima", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(shift.clock_in));
@@ -107,47 +166,115 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Freportes");
   let roleFilter = "";
 
   function renderShifts() {
-    document.getElementById("shift-rows")!.innerHTML = report.shifts.map((s: any) => `
-      <tr><td>${esc(s.employee?.full_name)}</td><td>${esc(s.employee?.role)}</td><td>${limaText(s.clock_in)}</td><td>${limaText(s.clock_out)}</td><td>${Number(s.hours).toFixed(2)}</td><td>${s.source === "admin_correction" ? "Corregido" : "PIN · dispositivo"}</td><td><button type="button" class="edit-shift rounded-lg border border-[#873620]/25 px-3 py-1.5 text-xs font-bold text-[#873620]" data-id="${esc(s.id)}">Corregir</button></td></tr>
-      <tr class="correction-row hidden" data-for="${esc(s.id)}"><td colspan="7"><form class="correction-form grid gap-2 rounded-xl bg-[#f1e7db] p-3 sm:grid-cols-4" data-id="${esc(s.id)}">
-        <label class="text-xs font-semibold">Entrada<input name="clock_in" type="datetime-local" required class="field-input" value="${inputLima(s.clock_in)}" /></label>
-        <label class="text-xs font-semibold">Salida<input name="clock_out" type="datetime-local" class="field-input" value="${inputLima(s.clock_out)}" /></label>
-        <label class="text-xs font-semibold sm:col-span-2">Motivo<input name="reason" required minlength="3" class="field-input" placeholder="Motivo obligatorio para auditoría" /></label>
-        <div class="sm:col-span-4"><button class="rounded-lg bg-[#873620] px-4 py-2 font-bold text-white">Guardar corrección</button><span class="correction-message ml-2 text-sm font-semibold"></span></div>
-      </form></td></tr>`).join("") || '<tr><td colspan="7">No hay turnos en el periodo.</td></tr>';
+    const selectedEmployee = employees.find((employee) => employee.id === employeeFilter);
+    const selectedRole = roleFilter || (employeeFilter ? selectedEmployee?.role : "");
+    document.getElementById("shift-employee-summary")!.textContent = selectedEmployee?.full_name ?? (employeeFilter ? "Trabajador" : "Todos los trabajadores");
+    document.getElementById("shift-role-summary")!.textContent = selectedRole || (roleFilter ? roleFilter : "Todos los cargos");
+    const visibleShifts = filteredShifts();
+    document.getElementById("shift-count-summary")!.textContent = String(visibleShifts.length);
+    document.getElementById("shift-rows")!.innerHTML = visibleShifts.map((s: any, index: number) => `
+      <tr class="shift-data-row"><td class="shift-index">${index + 1}</td><td><span class="shift-date"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>${limaDate(s.clock_in)}</span></td><td><span class="shift-time shift-time-in"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h4M16 17l5-5-5-5M21 12H9"/></svg>${limaTime(s.clock_in)}</span></td><td><span class="shift-time shift-time-out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M8 7l-5 5 5 5M3 12h12"/></svg>${limaTime(s.clock_out)}</span></td><td><span class="shift-hours">${Number(s.hours).toFixed(2)} h</span></td><td><span class="shift-origin">${s.source === "admin_correction" ? "Corregido" : "PIN · dispositivo"}</span></td><td><div class="flex items-center justify-center gap-1.5"><button type="button" class="edit-shift inline-flex items-center gap-1.5 rounded-xl border border-[#873620]/25 bg-white px-3 py-2.5 text-xs font-bold text-[#873620] shadow-sm transition hover:bg-[#873620]/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#873620]/30" data-id="${esc(s.id)}" aria-expanded="false"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg><span>Corregir</span></button><button type="button" class="delete-shift inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-white px-3 py-2.5 text-xs font-bold text-red-700 shadow-sm transition hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300" data-id="${esc(s.id)}" aria-label="Borrar marcación de ${esc(s.employee?.full_name)}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m5 5v6m4-6v6"/></svg><span>Borrar</span></button></div></td></tr>
+      <tr class="correction-row hidden" data-for="${esc(s.id)}"><td colspan="7" class="!px-0 !py-2"><form class="correction-form rounded-2xl border border-[#873620]/10 bg-[#f6eee5] p-4 sm:p-5" data-id="${esc(s.id)}">
+        <div class="mb-4 flex items-start gap-3"><span class="grid size-9 shrink-0 place-items-center rounded-xl bg-[#873620]/10 text-[#873620]"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="10"/></svg></span><div><h3 class="text-sm font-bold text-[#873620]">Corregir turno</h3><p class="mt-0.5 text-xs text-stone-600">Actualiza las horas registradas e indica el motivo para dejar constancia.</p></div></div>
+        <div class="grid min-w-0 gap-4 lg:grid-cols-3">
+          <label class="block min-w-0 text-sm font-semibold text-stone-800">Fecha y hora de entrada <span class="text-red-700">*</span><input name="clock_in" type="datetime-local" required class="mt-1.5 block min-h-12 w-full min-w-0 rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-sm font-normal text-stone-900 shadow-sm outline-none transition focus:border-[#873620] focus:ring-2 focus:ring-[#873620]/20" value="${inputLima(s.clock_in)}" /></label>
+          <label class="block min-w-0 text-sm font-semibold text-stone-800">Fecha y hora de salida <span class="font-normal text-stone-500">(opcional)</span><input name="clock_out" type="datetime-local" class="mt-1.5 block min-h-12 w-full min-w-0 rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-sm font-normal text-stone-900 shadow-sm outline-none transition focus:border-[#873620] focus:ring-2 focus:ring-[#873620]/20" value="${inputLima(s.clock_out)}" /></label>
+          <label class="block min-w-0 text-sm font-semibold text-stone-800">Motivo de la corrección <span class="text-red-700">*</span><textarea name="reason" required minlength="3" rows="2" class="mt-1.5 block min-h-20 w-full min-w-0 resize-y rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-sm font-normal text-stone-900 shadow-sm outline-none transition placeholder:text-stone-400 focus:border-[#873620] focus:ring-2 focus:ring-[#873620]/20" placeholder="Ej.: olvidé registrar la entrada. La puerta abrió a las 9:20, pero llegué a las 9:00."></textarea><span class="mt-1.5 block text-xs font-normal text-stone-500">El motivo queda guardado en el registro de auditoría.</span></label>
+        </div>
+        <div class="mt-5 flex flex-col-reverse gap-2 border-t border-[#873620]/10 pt-4 sm:flex-row sm:items-center sm:justify-between"><span class="correction-message text-sm font-semibold" role="status" aria-live="polite"></span><div class="flex flex-col-reverse gap-2 sm:flex-row"><button type="button" class="cancel-correction inline-flex min-h-11 items-center justify-center rounded-xl border border-stone-300 bg-white px-5 py-2.5 text-sm font-bold text-stone-700 transition hover:bg-stone-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#873620]/30">Cancelar</button><button class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#873620] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#6f2b19] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#873620]/40"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg>Guardar corrección</button></div></div>
+      </form></td></tr>`).join("") || '<tr><td class="shift-empty" colspan="7">No hay turnos en este periodo.</td></tr>';
   }
 
   function renderPayments() {
     const map = new Map(report.payments.map((p: any) => [`${p.employee_id}:${p.period_start}:${p.period_end}`, p]));
-    const eligible = employees.filter((e) => (!employeeFilter || e.id === employeeFilter) && (!roleFilter || e.role === roleFilter));
+    const byEmployee = new Map<string, any[]>();
+    for (const shift of report.shifts) {
+      if (!byEmployee.has(shift.employee_id)) byEmployee.set(shift.employee_id, []);
+      byEmployee.get(shift.employee_id)!.push(shift);
+    }
+    const eligible = employees.filter((e) => (!employeeFilter || e.id === employeeFilter) && (!roleFilter || e.role === roleFilter)
+      && (byEmployee.get(e.id)?.length ?? 0) > 0);
+    const start = fromEl.value;
+    const end = toEl.value;
     document.getElementById("payments")!.innerHTML = eligible.map((e) => {
       const p: any = map.get(`${e.id}:${fromEl.value}:${toEl.value}`);
       const paid = p?.status === "paid";
-      return `<div class="flex flex-wrap items-center justify-between gap-3 py-3 text-sm"><span><b>${esc(e.full_name)}</b> · ${esc(e.role)} · ${paid ? `Pagado${p.paid_at ? ` el ${limaText(p.paid_at)}` : ""}` : "Pendiente"}${p?.note ? ` · ${esc(p.note)}` : ""}</span><button class="payment-toggle rounded-lg px-3 py-2 font-bold ${paid ? "border border-amber-400 text-amber-900" : "bg-green-700 text-white"}" data-employee="${esc(e.id)}" data-status="${paid ? "pending" : "paid"}">${paid ? "Marcar pendiente" : "Marcar pagado"}</button></div>`;
-    }).join("") || '<p class="py-3 text-sm">No hay trabajadores para este filtro.</p>';
+      const shifts = byEmployee.get(e.id)!;
+      const hours = shifts.reduce((sum, shift) => sum + Number(shift.hours), 0).toFixed(2);
+      return `<article class="payment-card"><div class="min-w-0 flex-1"><div class="flex flex-wrap items-center gap-2"><h3 class="truncate font-bold text-stone-900">${esc(e.full_name)}</h3><span class="payment-role">${esc(e.role)}</span><span class="payment-state ${paid ? "payment-state-paid" : "payment-state-pending"}">${paid ? "Pagado" : "Pendiente"}</span></div><p class="mt-2 text-sm text-stone-600">${shifts.length} ${shifts.length === 1 ? "turno" : "turnos"} · ${hours} h registradas · ${start} – ${end}</p>${p?.paid_at ? `<p class="mt-1 text-xs text-stone-500">Pago registrado ${limaText(p.paid_at)}</p>` : ""}${p?.note ? `<p class="mt-1 text-xs text-stone-500">Nota: ${esc(p.note)}</p>` : ""}</div><button class="payment-toggle ${paid ? "payment-button-pending" : "payment-button-paid"}" data-employee="${esc(e.id)}" data-status="${paid ? "pending" : "paid"}" data-start="${start}" data-end="${end}">${paid ? "Marcar pendiente" : "Marcar pagado"}</button></article>`;
+    }).join("") || '<p class="payment-empty">No hay turnos registrados para este periodo y filtros.</p>';
   }
 
   async function loadReport() {
+    const rangeInDays = (Date.parse(`${toEl.value}T00:00:00Z`) - Date.parse(`${fromEl.value}T00:00:00Z`)) / 86_400_000;
+    if (!Number.isFinite(rangeInDays) || rangeInDays < 0 || rangeInDays > 30) {
+      status.textContent = "El rango debe ser válido y no puede superar 31 días. Ajusta las fechas antes de aplicar.";
+      return;
+    }
     status.textContent = "Cargando reporte…";
     const query = new URLSearchParams({ from: fromEl.value, to: toEl.value });
-    employeeFilter = (document.getElementById("employee") as HTMLSelectElement).value;
-    roleFilter = (document.getElementById("role") as HTMLSelectElement).value;
+    employeeFilter = employeeSelect.value;
+    roleFilter = roleSelect.value;
     if (employeeFilter) query.set("employee_id", employeeFilter);
     if (roleFilter) query.set("role", roleFilter);
     const response = await fetch(`/api/admin/reports?${query}`, { cache: "no-store" });
     const data = await response.json();
     if (!response.ok) { status.textContent = data.error ?? "No se pudo cargar el reporte."; return; }
     report = data;
-    status.textContent = `Periodo ${data.from} a ${data.to} · fechas y horas de Lima`;
+    appliedPeriodType = periodType;
+    filtersDirty = false;
+    const periodNames: Record<string, string> = { day: "diario", week: "semanal", month: "mensual", custom: "personalizado" };
+    status.textContent = `Reporte ${periodNames[appliedPeriodType]} · ${data.from} a ${data.to} · fechas y horas de Lima`;
     renderSummary(); renderShifts(); renderPayments();
   }
 
   try { await loadEmployees(); await loadReport(); }
   catch (error) { status.textContent = error instanceof Error ? error.message : "Error al cargar."; }
-  filters.addEventListener("submit", (event) => { event.preventDefault(); loadReport(); });
+  filters.addEventListener("submit", (event) => {
+    event.preventDefault();
+    shiftStatusFilter = (document.getElementById("shift-status") as HTMLSelectElement).value;
+    shiftSourceFilter = (document.getElementById("shift-source") as HTMLSelectElement).value;
+    loadReport();
+  });
+  for (const dateInput of [fromEl, toEl]) dateInput.addEventListener("change", () => {
+    periodType = "custom";
+    document.querySelectorAll<HTMLButtonElement>("#presets [data-range]").forEach((preset) => {
+      preset.setAttribute("aria-pressed", "false"); preset.classList.remove("preset-active");
+    });
+    markFiltersPending();
+  });
+  for (const selectId of ["shift-status", "shift-source"]) document.getElementById(selectId)!.addEventListener("change", () => {
+    shiftStatusFilter = (document.getElementById("shift-status") as HTMLSelectElement).value;
+    shiftSourceFilter = (document.getElementById("shift-source") as HTMLSelectElement).value;
+    renderSummary(); renderShifts();
+  });
   document.getElementById("shift-rows")!.addEventListener("click", (event) => {
     const button = (event.target as HTMLElement).closest<HTMLButtonElement>(".edit-shift");
-    if (button) document.querySelector(`[data-for="${CSS.escape(button.dataset.id!)}"]`)?.classList.toggle("hidden");
+    if (button) {
+      const row = document.querySelector(`[data-for="${CSS.escape(button.dataset.id!)}"]`);
+      row?.classList.toggle("hidden");
+      button.setAttribute("aria-expanded", String(!row?.classList.contains("hidden")));
+    }
+    const cancel = (event.target as HTMLElement).closest<HTMLButtonElement>(".cancel-correction");
+    if (cancel) {
+      const row = cancel.closest(".correction-row");
+      row?.classList.add("hidden");
+      document.querySelector<HTMLButtonElement>(`.edit-shift[data-id="${CSS.escape(row?.getAttribute("data-for") ?? "")}"]`)?.setAttribute("aria-expanded", "false");
+    }
+    const deleteButton = (event.target as HTMLElement).closest<HTMLButtonElement>(".delete-shift");
+    if (deleteButton) {
+      const shift = report.shifts.find((item: any) => item.id === deleteButton.dataset.id);
+      if (!shift) return;
+      const modal = document.getElementById("delete-shift-modal") as HTMLDialogElement;
+      const form = document.getElementById("delete-shift-form") as HTMLFormElement;
+      form.dataset.id = shift.id;
+      form.reset();
+      document.getElementById("delete-shift-name")!.textContent = shift.employee?.full_name ?? "trabajador";
+      document.getElementById("delete-shift-date")!.textContent = `${limaDate(shift.clock_in)} · ${limaTime(shift.clock_in)}${shift.clock_out ? ` a ${limaTime(shift.clock_out)}` : " · sin salida"}`;
+      document.getElementById("delete-shift-message")!.textContent = "";
+      modal.showModal();
+      form.querySelector<HTMLTextAreaElement>('textarea[name="reason"]')?.focus();
+    }
   });
   document.getElementById("shift-rows")!.addEventListener("submit", async (event) => {
     const form = (event.target as HTMLElement).closest<HTMLFormElement>(".correction-form");
@@ -161,37 +288,244 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Freportes");
     label.textContent = response.ok ? "Corrección guardada." : data.error ?? "Error.";
     if (response.ok) await loadReport();
   });
+  document.getElementById("cancel-delete-shift")!.addEventListener("click", () => (document.getElementById("delete-shift-modal") as HTMLDialogElement).close());
+  document.getElementById("delete-shift-form")!.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget as HTMLFormElement;
+    const button = document.getElementById("confirm-delete-shift") as HTMLButtonElement;
+    const message = document.getElementById("delete-shift-message")!;
+    const reason = new FormData(form).get("reason");
+    button.disabled = true;
+    message.textContent = "Borrando marcación…";
+    try {
+      const response = await fetch("/api/admin/reports", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: form.dataset.id, reason }) });
+      const data = await response.json();
+      if (!response.ok) { message.textContent = data.error ?? "No se pudo borrar la marcación."; return; }
+      (document.getElementById("delete-shift-modal") as HTMLDialogElement).close();
+      await loadReport();
+      status.textContent = "Marcación borrada y registrada en auditoría.";
+    } catch {
+      message.textContent = "No se pudo conectar para borrar la marcación.";
+    } finally {
+      button.disabled = false;
+    }
+  });
   document.getElementById("payments")!.addEventListener("click", async (event) => {
     const button = (event.target as HTMLElement).closest<HTMLButtonElement>(".payment-toggle");
     if (!button) return;
-    const response = await fetch("/api/admin/payments", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ employee_id: button.dataset.employee, period_start: fromEl.value, period_end: toEl.value, status: button.dataset.status, note: (document.getElementById("payment-note") as HTMLInputElement).value }) });
-    const data = await response.json();
-    document.getElementById("payment-message")!.textContent = response.ok ? "Estado de pago guardado." : data.error ?? "Error al guardar.";
-    if (response.ok) await loadReport();
+    if (filtersDirty) { status.textContent = "Aplica los filtros pendientes antes de cambiar el estado de pago."; return; }
+    button.disabled = true;
+    try {
+      const response = await fetch("/api/admin/payments", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ employee_id: button.dataset.employee, period_start: button.dataset.start, period_end: button.dataset.end, status: button.dataset.status, note: (document.getElementById("payment-note") as HTMLInputElement).value }) });
+      const data = await response.json();
+      document.getElementById("payment-message")!.textContent = response.ok ? "Estado de pago guardado." : data.error ?? "Error al guardar.";
+      if (response.ok) await loadReport();
+    } catch {
+      document.getElementById("payment-message")!.textContent = "No se pudo conectar para guardar el pago.";
+    } finally {
+      if (button.isConnected) button.disabled = false;
+    }
   });
-  document.getElementById("csv")!.addEventListener("click", () => {
-    const lines: unknown[][] = [
-      ["Resumen por trabajador", "", "", "", ""],
-      ["Trabajador", "Cargo", "Días asistidos", "Turnos", "Horas del periodo"],
-      ...summaries.map((r) => [r.employee.full_name, r.employee.role, r.days, r.shifts, r.hours.toFixed(2)]),
-      [],
-      ["Detalle de turnos"],
-      ["Trabajador", "Cargo", "Entrada (Lima)", "Salida (Lima)", "Horas del turno", "Origen"],
-      ...report.shifts.map((s: any) => [s.employee?.full_name, s.employee?.role, limaText(s.clock_in), limaText(s.clock_out), Number(s.hours).toFixed(2), s.source === "admin_correction" ? "Corregido" : "PIN · dispositivo"]),
-    ];
-    const csv = "\uFEFF" + lines.map((line) => line.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(";")).join("\r\n");
-    const link = document.createElement("a"); link.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" })); link.download = `asistencia-${fromEl.value}-${toEl.value}.csv`; link.click(); URL.revokeObjectURL(link.href);
+  document.getElementById("xlsx")!.addEventListener("click", async (event) => {
+    const button = event.currentTarget as HTMLButtonElement;
+    button.disabled = true;
+    const oldLabel = button.textContent ?? "Descargar XLSX";
+    button.textContent = "Preparando Excel…";
+    try {
+      const ExcelJS = (await import("exceljs")).default;
+      const workbook = new ExcelJS.Workbook();
+      workbook.creator = "OKRE · Administración";
+      workbook.subject = `Asistencia ${report.from} a ${report.to}`;
+      workbook.title = "Reporte de asistencia OKRE";
+      workbook.created = new Date();
+      const headerFill = { type: "pattern" as const, pattern: "solid" as const, fgColor: { argb: "FF873620" } };
+      const titleFont = { name: "Aptos Display", size: 18, bold: true, color: { argb: "FF873620" } };
+      const subFont = { name: "Aptos", size: 10, color: { argb: "FF6B625D" } };
+      const columnsStyle = (sheet: import("exceljs").Worksheet, widths: number[]) => {
+        sheet.getRow(1).height = 30;
+        sheet.getRow(2).height = 22;
+        sheet.getRow(4).height = 24;
+        sheet.getRow(4).eachCell((cell) => {
+          cell.fill = headerFill;
+          cell.font = { name: "Aptos", size: 10, bold: true, color: { argb: "FFFFFFFF" } };
+          cell.alignment = { vertical: "middle", horizontal: "left" };
+          cell.border = { bottom: { style: "thin", color: { argb: "FF6F2B19" } } };
+        });
+        sheet.columns = widths.map((width) => ({ width }));
+        sheet.views = [{ state: "frozen", ySplit: 4 }];
+        sheet.pageSetup = { orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0 };
+      };
+      const addReportSheet = (name: string, title: string, headers: string[], rows: (string | number)[][], widths: number[]) => {
+        const sheet = workbook.addWorksheet(name);
+        const lastColumn = headers.length;
+        sheet.mergeCells(1, 1, 1, lastColumn);
+        sheet.getCell(1, 1).value = title;
+        sheet.getCell(1, 1).font = titleFont;
+        sheet.mergeCells(2, 1, 2, lastColumn);
+        const generatedDate = new Intl.DateTimeFormat("es-PE", { timeZone: "America/Lima", day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date());
+        sheet.getCell(2, 1).value = `Periodo: ${report.from} al ${report.to} · Generado: ${generatedDate} ${formatLimaClock(new Date())}`;
+        sheet.getCell(2, 1).font = subFont;
+        sheet.getRow(4).values = headers;
+        rows.forEach((values, index) => {
+          const row = sheet.getRow(index + 5);
+          row.values = values;
+          row.height = 21;
+          row.eachCell((cell) => {
+            cell.font = { name: "Aptos", size: 10, color: { argb: "FF292524" } };
+            cell.alignment = { vertical: "middle" };
+            cell.border = { bottom: { style: "hair", color: { argb: "FFE7DED8" } } };
+            if (index % 2 === 1) cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFF8F3" } };
+          });
+        });
+        columnsStyle(sheet, widths);
+        sheet.autoFilter = { from: { row: 4, column: 1 }, to: { row: Math.max(4, rows.length + 4), column: lastColumn } };
+        return sheet;
+      };
+
+      const summarySheet = addReportSheet("Resumen", "Reporte de asistencia · OKRE", ["Trabajador", "Cargo", "Días asistidos", "Turnos", "Horas"], summaries.map((r) => [r.employee.full_name, r.employee.role, r.days, r.shifts, r.hours]), [32, 24, 18, 14, 14]);
+      summarySheet.getColumn(5).numFmt = "0.00";
+
+      const detailedShifts = filteredShifts();
+      const detailSheet = addReportSheet("Detalle de turnos", "Detalle de turnos", ["N.º", "Fecha", "Trabajador", "Cargo", "Entrada", "Salida", "Horas", "Origen", "Estado"], detailedShifts.map((s: any, index: number) => [index + 1, limaDate(s.clock_in), s.employee?.full_name ?? "", s.employee?.role ?? "", limaTime(s.clock_in), limaTime(s.clock_out), Number(s.hours), s.source === "admin_correction" ? "Corregido por administrador" : "PIN · dispositivo", s.clock_out ? "Completado" : "Abierto"]), [8, 16, 30, 22, 16, 16, 12, 28, 16]);
+      detailSheet.getColumn(7).numFmt = "0.00";
+
+      const employeeShifts = new Map<string, any[]>();
+      report.shifts.forEach((shift: any) => {
+        if (!employeeShifts.has(shift.employee_id)) employeeShifts.set(shift.employee_id, []);
+        employeeShifts.get(shift.employee_id)!.push(shift);
+      });
+      const paymentMap = new Map(report.payments.map((p: any) => [`${p.employee_id}:${p.period_start}:${p.period_end}`, p]));
+      const paymentRows = employees.filter((employee) => (employeeShifts.get(employee.id)?.length ?? 0) > 0).map((employee) => {
+        const shifts = employeeShifts.get(employee.id)!;
+        const payment: any = paymentMap.get(`${employee.id}:${report.from}:${report.to}`);
+        return [employee.full_name, employee.role, shifts.length, Number(shifts.reduce((sum, shift) => sum + Number(shift.hours), 0).toFixed(2)), payment?.status === "paid" ? "Pagado" : "Pendiente", payment?.paid_at ? limaText(payment.paid_at) : "—", payment?.note ?? ""];
+      });
+      const paymentSheet = addReportSheet("Pagos", "Estado de pagos por trabajador", ["Trabajador", "Cargo", "Turnos incluidos", "Horas del periodo", "Estado", "Fecha de pago", "Nota"], paymentRows, [32, 24, 18, 18, 16, 22, 44]);
+      paymentSheet.getColumn(4).numFmt = "0.00";
+
+      const buffer = await workbook.xlsx.writeBuffer();
+      const blob = new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = `reporte-asistencia-${appliedPeriodType}-${report.from}-${report.to}.xlsx`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    } catch (error) {
+      status.textContent = error instanceof Error ? `No se pudo generar el XLSX: ${error.message}` : "No se pudo generar el XLSX.";
+    } finally {
+      button.disabled = false;
+      button.textContent = oldLabel;
+    }
   });
-  document.getElementById("print")!.addEventListener("click", () => window.print());
+  document.getElementById("print")!.addEventListener("click", () => {
+    const detailRows = filteredShifts().map((shift: any, index: number) => `<tr><td>${index + 1}</td><td>${limaDate(shift.clock_in)}</td><td>${esc(shift.employee?.full_name)}</td><td>${esc(shift.employee?.role)}</td><td>${limaTime(shift.clock_in)}</td><td>${limaTime(shift.clock_out)}</td><td>${Number(shift.hours).toFixed(2)} h</td><td>${shift.source === "admin_correction" ? "Corregido por administrador" : "PIN · dispositivo"}</td><td>${shift.clock_out ? "Completado" : "Abierto"}</td></tr>`).join("");
+    const paymentMap = new Map(report.payments.map((payment: any) => [`${payment.employee_id}:${report.from}:${report.to}`, payment]));
+    const shiftsByEmployee = new Map<string, any[]>();
+    report.shifts.forEach((shift: any) => {
+      if (!shiftsByEmployee.has(shift.employee_id)) shiftsByEmployee.set(shift.employee_id, []);
+      shiftsByEmployee.get(shift.employee_id)!.push(shift);
+    });
+    const paymentRows = employees.filter((employee) => (shiftsByEmployee.get(employee.id)?.length ?? 0) > 0).map((employee) => {
+      const shifts = shiftsByEmployee.get(employee.id)!;
+      const payment: any = paymentMap.get(`${employee.id}:${report.from}:${report.to}`);
+      const hours = shifts.reduce((sum, shift) => sum + Number(shift.hours), 0).toFixed(2);
+      return `<tr><td>${esc(employee.full_name)}</td><td>${esc(employee.role)}</td><td>${shifts.length}</td><td>${hours} h</td><td>${payment?.status === "paid" ? "Pagado" : "Pendiente"}</td><td>${payment?.paid_at ? limaText(payment.paid_at) : "—"}</td><td>${esc(payment?.note ?? "—")}</td></tr>`;
+    }).join("");
+    const generatedDate = new Intl.DateTimeFormat("es-PE", { timeZone: "America/Lima", dateStyle: "long" }).format(new Date());
+    const generatedAt = `${generatedDate} ${formatLimaClock(new Date())}`;
+    const pdfWindow = window.open("", "_blank");
+    if (!pdfWindow) { status.textContent = "Permite las ventanas emergentes para generar el PDF."; return; }
+    pdfWindow.document.open();
+    pdfWindow.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>OKRE-reporte-${appliedPeriodType}-${report.from}-${report.to}</title><style>
+      *{box-sizing:border-box}body{margin:0;padding:30px;background:#f5f1ed;color:#292524;font:12px/1.45 Arial,Helvetica,sans-serif}.report{max-width:1200px;margin:auto;padding:34px;background:#fff;border:1px solid #eadfd7;border-radius:18px}.brand{display:flex;align-items:center;gap:14px;border-bottom:3px solid #873620;padding-bottom:18px}.brand-mark{display:grid;width:48px;height:48px;place-items:center;border-radius:13px;background:#f8eee9;color:#873620;font-size:25px;font-weight:bold}.eyebrow{margin:0;color:#873620;font-size:10px;font-weight:bold;letter-spacing:2px;text-transform:uppercase}.brand h1{margin:2px 0;font-size:25px;color:#292524}.muted{color:#78716c}.meta{margin:17px 0 24px;padding:12px 15px;border:1px solid #eee5df;border-radius:10px;background:#fffaf6;color:#57534e}.section{margin-top:24px}.section h2{margin:0 0 10px;color:#873620;font-size:17px}.section p{margin:0 0 9px;color:#78716c}.table-wrap{overflow:hidden;border:1px solid #e7ded8;border-radius:10px}table{width:100%;border-collapse:collapse}thead{display:table-header-group}th{padding:10px 9px;background:#873620;color:#fff;text-align:left;font-size:10px;letter-spacing:.3px}td{padding:8px 9px;border-bottom:1px solid #eee8e3;vertical-align:top}tbody tr:nth-child(even){background:#fff8f3}tbody tr:last-child td{border-bottom:0}.empty{padding:18px;text-align:center;color:#78716c}.footer{margin-top:24px;border-top:1px solid #eee5df;padding-top:10px;color:#78716c;font-size:10px}@page{size:A4 landscape;margin:12mm}@media print{body{padding:0;background:#fff}.report{max-width:none;padding:0;border:0;border-radius:0}.section,.table-wrap,tr{break-inside:avoid}.section{break-before:auto}th{print-color-adjust:exact;-webkit-print-color-adjust:exact}tbody tr:nth-child(even){print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+      </style></head><body><main class="report"><header class="brand"><div class="brand-mark">O</div><div><p class="eyebrow">OKRE · Arte y Sabor</p><h1>Reporte de asistencia y pagos</h1><span class="muted">${appliedPeriodType === "day" ? "Diario" : appliedPeriodType === "week" ? "Semanal" : appliedPeriodType === "month" ? "Mensual" : "Personalizado"}</span></div></header><div class="meta"><b>Periodo:</b> ${report.from} al ${report.to} &nbsp; · &nbsp; <b>Generado:</b> ${generatedAt} &nbsp; · &nbsp; <b>Zona horaria:</b> Lima</div>
+      <section class="section"><h2>Resumen por trabajador</h2><p>Días asistidos, turnos y horas del periodo seleccionado.</p><div class="table-wrap"><table><thead><tr><th>Trabajador</th><th>Cargo</th><th>Días asistidos</th><th>Turnos</th><th>Horas</th></tr></thead><tbody>${summaries.map((row) => `<tr><td>${esc(row.employee.full_name)}</td><td>${esc(row.employee.role)}</td><td>${row.days}</td><td>${row.shifts}</td><td>${row.hours.toFixed(2)}</td></tr>`).join("") || '<tr><td class="empty" colspan="5">Sin datos para este periodo.</td></tr>'}</tbody></table></div></section>
+      <section class="section"><h2>Detalle de turnos</h2><p>Marcaciones incluidas según los filtros actuales.</p><div class="table-wrap"><table><thead><tr><th>#</th><th>Fecha</th><th>Trabajador</th><th>Cargo</th><th>Entrada</th><th>Salida</th><th>Horas</th><th>Origen</th><th>Estado</th></tr></thead><tbody>${detailRows || '<tr><td class="empty" colspan="9">No hay turnos en este periodo.</td></tr>'}</tbody></table></div></section>
+      <section class="section"><h2>Pagos por periodo</h2><p>Turnos y horas incluidos; no calcula montos salariales.</p><div class="table-wrap"><table><thead><tr><th>Trabajador</th><th>Cargo</th><th>Turnos incluidos</th><th>Horas</th><th>Estado</th><th>Fecha de pago</th><th>Nota</th></tr></thead><tbody>${paymentRows || '<tr><td class="empty" colspan="7">No hay turnos pagables para este periodo.</td></tr>'}</tbody></table></div></section>
+      <footer class="footer">Documento generado desde el panel administrativo OKRE. Las horas y fechas están expresadas en hora de Lima.</footer></main><script>window.addEventListener("load",()=>setTimeout(()=>window.print(),250));<\/script></body></html>`);
+    pdfWindow.document.close();
+  });
 </script>
 
-<style>
+<style is:global>
   @reference "../../styles/global.css";
   .preset, .secondary-button { @apply rounded-xl border border-[#873620]/25 px-4 py-2 text-sm font-bold text-[#873620] transition hover:bg-[#873620]/5; }
+  .preset { @apply min-h-10 bg-white; }
+  .preset-active { @apply border-[#873620] bg-[#873620] text-white shadow-sm hover:bg-[#742d1a]; }
+  .report-filters .field-input { @apply min-h-11; }
+  .report-filters select, .report-filters input { min-width: 0; width: 100%; }
+  .report-filters select.field-input { appearance: none; min-height: 2.875rem; padding-right: 2.5rem; border-color: #ded6d0; background-color: #fff; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23873620' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 10 5 5 5-5'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right .8rem center; color: #292524; }
+  .report-filters select.field-input:hover { border-color: #c9b3a5; }
+  .report-filters select.field-input:focus { border-color: #873620; box-shadow: 0 0 0 3px rgb(135 54 32 / .12); outline: none; }
+  .report-filters select.field-input:disabled { cursor: not-allowed; background-color: #f5f1ed; color: #57534e; opacity: 1; }
   .field-label { @apply block text-sm font-semibold text-stone-700; }
   .field-input { @apply mt-1 w-full rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-sm font-normal outline-none focus:border-[#873620] focus:ring-2 focus:ring-[#873620]/20; }
   .data-table { @apply w-full min-w-[42rem] border-collapse text-left text-sm; }
   .data-table th { @apply border-b border-stone-300 px-3 py-3 text-xs font-bold uppercase tracking-wide text-stone-600; }
   .data-table td { @apply border-b border-stone-200 px-3 py-3 align-top; }
-  @media print { :global(body) { background: white !important; } :global(header), .preset, .secondary-button, #filters, #presets, #payment-note, .payment-toggle, .edit-shift { display: none !important; } :global(main) { max-width: none; padding: 0; } section { break-inside: avoid; box-shadow: none; } }
+  .shift-summary-card { @apply flex min-h-20 min-w-0 items-center gap-3 rounded-xl border border-stone-200 bg-white/70 px-3 py-3; }
+  .shift-summary-icon { @apply grid size-12 shrink-0 place-items-center rounded-xl bg-[#873620]/[.06] text-[#873620]; }
+  .shift-summary-icon svg { width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .shift-summary-card p:first-child { font-size: .75rem; }
+  .shift-summary-card p:last-child { font-size: 1rem; line-height: 1.35; }
+  .shift-detail .shift-table { width: 100%; min-width: 58rem; border-collapse: separate; border-spacing: 0; text-align: left; }
+  .shift-detail .shift-table th { padding: .9rem .75rem; background: #f8f1ee; color: #292524; font-size: .875rem; font-weight: 700; white-space: nowrap; }
+  .shift-detail .shift-table th:first-child { border-top-left-radius: 1rem; }
+  .shift-detail .shift-table th:last-child { border-top-right-radius: 1rem; text-align: center; }
+  .shift-detail .shift-table td { border-top: 1px solid #eee9e5; padding: .65rem .75rem; color: #292524; font-size: .875rem; white-space: nowrap; }
+  .shift-detail .shift-table .shift-data-row:hover { background: #fcfaf8; }
+  .shift-detail .shift-index { width: 3rem; text-align: center; font-weight: 700; }
+  .shift-date, .shift-time { display: inline-flex; align-items: center; gap: .65rem; }
+  .shift-date svg, .shift-time svg { width: 1.35rem; height: 1.35rem; flex: none; fill: none; stroke: #873620; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .shift-time-in svg { padding: .15rem; border-radius: .5rem; background: #eaf5ed; stroke: #287341; }
+  .shift-time-out svg { padding: .15rem; border-radius: .5rem; background: #fceceb; stroke: #bc3c2a; }
+  .shift-hours, .shift-origin { display: inline-flex; align-items: center; border-radius: 999px; background: #f1f1f1; padding: .35rem .75rem; font-weight: 600; }
+  .shift-empty { padding: 2rem !important; text-align: center; color: #78716c !important; }
+  .shift-detail .correction-form { border-color: #ead8ca; background: linear-gradient(135deg, #fbf5ef 0%, #f7eee5 100%); box-shadow: inset 0 1px 0 rgb(255 255 255 / .8), 0 8px 24px -20px rgb(67 35 22 / .4); }
+  .shift-detail .correction-form > div:first-child { margin-bottom: 1.25rem; }
+  .shift-detail .correction-form > div:first-child > span { width: 2.75rem; height: 2.75rem; border: 1px solid rgb(135 54 32 / .1); background: #fffaf6; }
+  .shift-detail .correction-form > div:first-child h3 { font-size: 1rem; letter-spacing: -.01em; }
+  .shift-detail .correction-form > div:first-child p { font-size: .8125rem; }
+  .shift-detail .correction-form label { line-height: 1.5; }
+  .shift-detail .correction-form input,
+  .shift-detail .correction-form textarea { border-color: #ded4cd; background-color: #fff; box-shadow: 0 1px 2px rgb(41 37 36 / .06); }
+  .shift-detail .correction-form input { min-height: 3.125rem; }
+  .shift-detail .correction-form textarea { min-height: 5rem; line-height: 1.5; }
+  .shift-detail .correction-form input:focus,
+  .shift-detail .correction-form textarea:focus { border-color: #873620; box-shadow: 0 0 0 3px rgb(135 54 32 / .12); outline: none; }
+  .shift-detail .correction-form .cancel-correction { min-width: 7rem; }
+  .shift-detail .correction-form button[type="submit"],
+  .shift-detail .correction-form button:not([type]) { min-width: 12.5rem; box-shadow: 0 4px 10px -6px rgb(67 35 22 / .7); }
+  .payment-card { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 1rem; border: 1px solid #eee5df; border-radius: 1rem; background: #fff; padding: 1rem; }
+  .payment-role { border-radius: 999px; background: #f5f1ed; padding: .25rem .6rem; color: #57534e; font-size: .75rem; font-weight: 600; }
+  .payment-state { border-radius: 999px; padding: .25rem .65rem; font-size: .75rem; font-weight: 700; }
+  .payment-state-paid { background: #dcfce7; color: #166534; }
+  .payment-state-pending { background: #fef3c7; color: #92400e; }
+  .payment-button-paid, .payment-button-pending { min-height: 2.75rem; flex: none; border-radius: .75rem; padding: .65rem .9rem; font-size: .8125rem; font-weight: 700; transition: background-color .15s, opacity .15s; }
+  .payment-button-paid { background: #873620; color: white; }
+  .payment-button-paid:hover { background: #6f2b19; }
+  .payment-button-pending { border: 1px solid #d6a04a; background: #fffbeb; color: #92400e; }
+  .payment-button-pending:hover { background: #fef3c7; }
+  .payment-toggle:disabled { cursor: wait; opacity: .55; }
+  .payment-empty { grid-column: 1 / -1; border: 1px dashed #d6c6bb; border-radius: 1rem; padding: 1.25rem; color: #78716c; text-align: center; }
+  .delete-shift-modal { width: min(32rem, calc(100vw - 2rem)); max-width: none; }
+  .delete-shift-modal[open] { position: fixed; inset: 0; margin: auto; max-height: calc(100dvh - 2rem); overflow-y: auto; }
+  .delete-shift-modal::backdrop { background: rgb(28 25 23 / .52); backdrop-filter: blur(3px); }
+  .delete-shift-modal button:disabled { cursor: wait; opacity: .6; }
+  @media (max-width: 639px) {
+    .shift-detail .correction-form > div:last-child { align-items: stretch; }
+    .shift-detail .correction-form > div:last-child > div,
+    .shift-detail .correction-form > div:last-child button { width: 100%; }
+    .payment-card { align-items: stretch; flex-direction: column; }
+    .payment-card .payment-toggle { width: 100%; }
+  }
+  @media print {
+    body { background: white !important; }
+    header, .report-filters, .report-actions, #filters, #presets, #payment-note, .payment-toggle, .edit-shift, .correction-row { display: none !important; }
+    main { max-width: none; padding: 0; }
+    section { break-inside: avoid; border: 0 !important; box-shadow: none !important; background: white !important; }
+    .shift-detail .shift-table { min-width: 0; font-size: 9pt; }
+    .shift-detail .shift-table th, .shift-detail .shift-table td { padding: .4rem; white-space: normal; }
+    .payment-card { break-inside: avoid; }
+  }
 </style>

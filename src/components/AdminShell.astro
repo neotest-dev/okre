@@ -24,7 +24,14 @@ const navItems = [
             <span class="hidden text-[10px] font-bold uppercase tracking-[.22em] text-[#873620]/55 sm:block">Panel de control</span>
           </span>
         </a>
-        <span class="hidden max-w-44 truncate rounded-full bg-white/70 px-3 py-2 text-sm font-medium text-stone-600 ring-1 ring-stone-900/5 sm:block">{adminName}</span>
+        <div class="admin-live-clock order-3 flex w-full items-center justify-center gap-2.5 rounded-xl border border-[#873620]/10 bg-white/70 px-3 py-2 shadow-sm sm:order-none sm:ml-auto sm:w-auto" role="timer" aria-label="Fecha y hora actual en Lima" aria-live="off">
+          <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-[#873620]/[.07] text-[#873620]"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></span>
+          <span class="flex min-w-0 items-baseline gap-2"><span id="admin-clock-date" class="truncate text-xs font-medium text-stone-600"></span><span id="admin-clock-time" class="shrink-0 text-sm font-bold tabular-nums text-[#873620]"></span></span>
+        </div>
+        <span title={adminName} class="hidden max-w-52 min-w-0 items-center gap-2 rounded-full border border-[#873620]/10 bg-white/75 py-1.5 pl-1.5 pr-3 text-sm font-medium text-stone-700 shadow-sm sm:inline-flex">
+          <span class="grid size-7 shrink-0 place-items-center rounded-full bg-[#873620]/[.08] text-[#873620]"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/></svg></span>
+          <span class="truncate">{adminName}</span>
+        </span>
         <button id="logout" class="rounded-xl border border-[#873620]/20 bg-white/60 px-4 py-2 text-sm font-bold text-[#873620] shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-[#873620]/40 hover:bg-white hover:shadow active:translate-y-0 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#873620]/40">Salir</button>
       </div>
       <nav aria-label="Navegación de administración" class="mx-auto max-w-6xl px-4 pb-3 sm:px-6 sm:pb-4">
@@ -36,7 +43,7 @@ const navItems = [
                 href={href}
                 aria-current={active ? "page" : undefined}
                 class:list={[
-                  "group relative inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold text-stone-600 outline-none transition-all duration-200 hover:-translate-y-0.5 hover:bg-white hover:text-[#873620] hover:shadow-sm active:translate-y-0 active:scale-[.97] focus-visible:ring-2 focus-visible:ring-[#873620]/40 sm:px-4 sm:text-sm",
+                  "admin-nav-link group relative inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold text-stone-600 outline-none transition-all duration-200 hover:-translate-y-0.5 hover:bg-white hover:text-[#873620] hover:shadow-sm active:translate-y-0 active:scale-[.97] focus-visible:ring-2 focus-visible:ring-[#873620]/40 sm:px-4 sm:text-sm",
                   active && "bg-[#873620] font-extrabold text-white shadow-md shadow-[#873620]/20 hover:bg-[#742d1a] hover:text-white",
                 ]}
               >
@@ -60,8 +67,29 @@ const navItems = [
 </StaffLayout>
 
 <script>
+  import { formatLimaClock } from "../lib/date-time";
+
+  const updateAdminClock = () => {
+    const now = new Date();
+    const date = document.getElementById("admin-clock-date");
+    const time = document.getElementById("admin-clock-time");
+    if (date) date.textContent = new Intl.DateTimeFormat("es-PE", { timeZone: "America/Lima", weekday: "short", day: "2-digit", month: "short" }).format(now);
+    if (time) time.textContent = formatLimaClock(now, true);
+  };
+  updateAdminClock();
+  window.setInterval(updateAdminClock, 1000);
   document.getElementById("logout")?.addEventListener("click", async () => {
-    await fetch("/api/admin/logout", { method: "POST" });
-    location.href = "/admin/login";
+    const response = await fetch("/api/admin/logout", { method: "POST" });
+    const data = await response.json().catch(() => ({}));
+    location.href = data.kioskAuthorized ? "/asistencia" : "/admin/login";
   });
 </script>
+
+<style is:global>
+  .admin-live-clock { min-height: 2.75rem; }
+  .admin-nav-link[aria-current="page"],
+  .admin-nav-link[aria-current="page"]:hover {
+    background-color: #873620;
+    color: #fff;
+  }
+</style>
