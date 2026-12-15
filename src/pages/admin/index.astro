@@ -74,7 +74,10 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin");
     const openCount = document.getElementById("open-shift-count");
     if (openCount) openCount.textContent = String(data.open.length);
     document.getElementById("open-shifts")!.innerHTML = data.open.length ? data.open.map((s: any) => `<tr><td><span class="font-semibold text-stone-900">${esc(s.employee?.full_name)}</span></td><td><span class="rounded-full bg-stone-100 px-2.5 py-1 text-xs font-medium text-stone-600">${esc(s.employee?.role)}</span></td><td><span class="inline-flex items-center gap-2"><span class="size-2 rounded-full bg-green-500"></span>${time(s.clock_in)}</span></td></tr>`).join("") : '<tr><td class="table-empty" colspan="3"><span class="inline-flex items-center gap-2 rounded-full bg-green-50 px-3 py-2 text-sm font-semibold text-green-800"><span class="size-2 rounded-full bg-green-500"></span>No hay turnos abiertos</span></td></tr>';
-    document.getElementById("recent-shifts")!.innerHTML = data.recent.length ? data.recent.map((s: any) => `<tr><td><span class="font-semibold text-stone-900">${esc(s.employee?.full_name)}</span></td><td>${time(s.clock_in)}</td><td>${s.clock_out ? time(s.clock_out) : "—"}</td><td><span class="rounded-full px-2.5 py-1 text-xs font-semibold ${s.clock_out ? "bg-stone-100 text-stone-600" : "bg-green-50 text-green-800"}">${s.clock_out ? "Finalizado" : "En curso"}</span></td></tr>`).join("") : '<tr><td class="table-empty" colspan="4">Aún no hay registros de asistencia.</td></tr>';
+    document.getElementById("recent-shifts")!.innerHTML = data.recent.length ? data.recent.map((s: any) => {
+      const missed = s.source === "automatic_missed";
+      return `<tr><td><span class="font-semibold text-stone-900">${esc(s.employee?.full_name)}</span></td><td>${time(s.clock_in)}</td><td>${missed ? "Sin marcación" : s.clock_out ? time(s.clock_out) : "—"}</td><td><span class="rounded-full px-2.5 py-1 text-xs font-semibold ${missed ? "bg-amber-50 text-amber-800" : s.clock_out ? "bg-stone-100 text-stone-600" : "bg-green-50 text-green-800"}">${missed ? "Sin marcación" : s.clock_out ? "Finalizado" : "En curso"}</span></td></tr>`;
+    }).join("") : '<tr><td class="table-empty" colspan="4">Aún no hay registros de asistencia.</td></tr>';
   };
   await load();
 

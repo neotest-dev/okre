@@ -19,6 +19,9 @@ export async function GET({ cookies, request }: { cookies: import("astro").Astro
   const week = weekStartLima(now);
   const weekStart = limaMidnight(week);
 
+  const { error: missedError } = await auth.db.rpc("mark_missed_attendance");
+  if (missedError) return json({ error: "No se pudieron actualizar turnos vencidos. Verifica la migración SQL." }, 503);
+
   const [employees, open, todayShifts, weekShifts, recent] = await Promise.all([
     auth.db.from("employees").select("id", { count: "exact", head: true }).eq("active", true),
     auth.db.from("attendance").select(SHIFT_SELECT).is("clock_out", null).order("clock_in", { ascending: false }),
@@ -39,7 +42,7 @@ export async function GET({ cookies, request }: { cookies: import("astro").Astro
     openShifts: open.data?.length ?? 0,
     closedToday: (todayShifts.data ?? []).filter((s: any) => {
       const clockOut = s.clock_out ? new Date(s.clock_out).getTime() : 0;
-      return clockOut >= todayStart.getTime() && clockOut < tomorrow.getTime();
+      return s.source !== "automatic_missed" && clockOut >= todayStart.getTime() && clockOut < tomorrow.getTime();
     }).length,
     todayHours: Number(todayHours.toFixed(2)), weekHours: Number(weekHours.toFixed(2)),
     open: open.data ?? [], recent: recent.data ?? [],

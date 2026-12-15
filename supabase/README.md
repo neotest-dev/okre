@@ -35,6 +35,10 @@ administrativas y valida la cookie revocable del kiosco antes de aceptar un PIN.
    - `supabase/migrations/202612140003_admin_delete_employee.sql`
    - `supabase/migrations/202612140004_admin_delete_device.sql`
    - `supabase/migrations/202612140005_flexible_attendance_windows.sql`
+   - `supabase/migrations/202612140006_day_shift_window.sql`
+   - `supabase/migrations/202612140007_partial_shift_payments.sql`
+   - `supabase/migrations/202612140008_auto_missed_exit.sql`
+   - `supabase/migrations/202612140009_attendance_day_classification.sql`
 3. Comprueba que terminan sin errores. La primera crea asistencia y
    administradores; la segunda agrega versiones de carta y publicación; la
    tercera habilita eliminar borradores con registro de auditoría; la cuarta
@@ -42,7 +46,11 @@ administrativas y valida la cookie revocable del kiosco antes de aceptar un PIN.
    permite borrar turnos con motivo y respaldo en auditoría; la sexta permite
    eliminar personal sin historial de turnos/pagos y audita el motivo; la séptima
    permite eliminar equipos conservando marcaciones y auditoría histórica; la octava
-   actualiza las ventanas flexibles y verifica la identidad PIN antes de marcar. No crean
+   actualiza las ventanas flexibles y verifica la identidad PIN antes de marcar; la novena
+   adelanta el inicio permitido del turno día a las 07:30; la décima permite registrar
+   pagos parciales por cantidad de turnos; la undécima cierra turnos sin salida al vencer
+   su ventana y los marca como «Sin marcación»; la duodécima permite que el administrador
+   clasifique días sin registros como permiso, día libre o falta. No crean
    usuarios ni datos demo.
 
 No ejecutes la migración si no has revisado primero el SQL. La aplicación no la
@@ -96,7 +104,8 @@ el JSON de respaldo. El JSON no se sobrescribe al crear o editar borradores.
    navegador.
 5. En cada dispositivo autorizado, el trabajador ingresa su PIN; el kiosco muestra
    nombre y cargo para confirmar identidad. Después pulsa **Entrada** o **Salida**.
-   Turno día: ambos registros se permiten de 08:00 a 17:00. Turno noche: ambos
+   Turno día: horario previsto 08:00–16:30; entrada y salida se permiten de
+   07:30 a 17:00. Turno noche: ambos
    registros se permiten de 17:30 a 00:30, cruzando medianoche. La salida siempre
    requiere una entrada abierta anterior. Las ventanas se validan en la base de
    datos; un índice y bloqueo transaccional evitan turnos abiertos duplicados.
@@ -111,9 +120,15 @@ se desactivan para preservar la integridad de reportes/auditoría. Reportes diar
 mensual, filtros por trabajador/cargo/estado/origen, correcciones con motivo,
 exportación XLSX (resumen, detalle y pagos), PDF mediante el diálogo de
 impresión, borrado administrativo de marcaciones con motivo/auditoría y estado
-de pago diario/semanal/mensual están en
-`/admin/reportes`. El pago muestra turnos y horas del periodo, pero no calcula
-montos salariales porque no hay tarifas por trabajador definidas.
+de pago diario/semanal/mensual están en `/admin/reportes`. El administrador
+indica cuántos turnos están pagados de los turnos del periodo (por ejemplo, 4 de
+7); el panel muestra el saldo de turnos pendientes. No calcula montos salariales
+porque no hay tarifas por trabajador definidas.
+Si ya existe una entrada y vence la ventana de salida, el kiosco/dashboard/reportes
+reconcilian el turno como «Sin marcación»; el cierre estimado delimita las horas y
+el administrador puede corregirlo con la hora real. No se generan ausencias sin
+entrada automáticamente: el reporte muestra cada día sin marcación para que el
+administrador lo clasifique manualmente como permiso, día libre o falta.
 La semana de reportes y pagos empieza el domingo y termina el sábado.
 
 ## 6. Probar localmente

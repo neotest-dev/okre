@@ -8,10 +8,17 @@ export async function POST({ request, cookies }: { request: Request; cookies: im
   const token = cookies.get("okre_kiosk")?.value;
   if (!token) return json({ error: "Este equipo no está autorizado. Pide al administrador que lo autorice." }, 401);
   const body = await readJson(request);
+  const db = createDatabaseClient();
+  if (body?.action === "reconcile") {
+    const { data, error } = await db.rpc("mark_missed_attendance");
+    if (error) return json({ error: "No se pudieron actualizar los turnos vencidos." }, 503);
+    return json({ ok: true, closed: data ?? 0 });
+  }
   if (!body || !/^\d{6}$/.test(String(body.pin)) || !["identify", "in", "out"].includes(String(body.action))) {
     return json({ error: "Ingresa tu PIN de seis dígitos." }, 400);
   }
-  const db = createDatabaseClient();
+  const { error: missedError } = await db.rpc("mark_missed_attendance");
+  if (missedError) return json({ error: "No se pudieron actualizar los turnos vencidos." }, 503);
   const isIdentify = body.action === "identify";
   const { data, error } = isIdentify
     ? await db.rpc("attendance_identify", { p_device_token: token, p_pin: body.pin })
@@ -23,9 +30,9 @@ export async function POST({ request, cookies }: { request: Request; cookies: im
       rate_limited: "Demasiados intentos. Espera 15 minutos o pide ayuda al administrador.",
       device_not_authorized: "Este dispositivo fue revocado. Pide al administrador que lo autorice de nuevo.",
       already_clocked_in: "Ya tienes una entrada abierta. Marca salida antes de volver a entrar.",
-      no_open_shift: "No encontramos una entrada pendiente para marcar salida.",
-      outside_entry_window: "La entrada puede marcarse en cualquier momento del turno: día 08:00–17:00; noche 17:30–00:30 (hora de Lima).",
-      outside_exit_window: "La salida puede marcarse en la misma ventana del turno; primero necesitas una entrada abierta.",
+      no_open_shift: "No hay una entrada abierta. Si venció la ventana de salida, el turno quedó como «Sin marcación»; avisa al administrador para regularizarlo.",
+      outside_entry_window: "La entrada está fuera del horario permitido. Turno día: 07:30–17:00; turno noche: 17:30–00:30 (hora de Lima).",
+      outside_exit_window: "La salida está fuera del horario permitido: día 07:30–17:00; noche 17:30–00:30. Primero necesitas una entrada abierta.",
       invalid_shift_start: "No se pudo identificar el turno abierto. Pide ayuda al administrador.",
       invalid_request: "Solicitud inválida.",
     };
