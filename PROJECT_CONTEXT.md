@@ -38,7 +38,7 @@ La carta pública omite categorías ocultas (`oculta: true`) y categorías sin p
 
 1. Un administrador activo inicia sesión en `/admin/login` con Supabase Auth. También debe tener fila activa en `admin_users`.
 2. En `/admin/cartas`, puede crear un borrador copiando el JSON local o una versión ya guardada.
-3. Se edita el borrador en memoria mediante el editor visual; permite modificar nombre de carta, categorías, orden, página, visibilidad, entradas, columnas, productos, descripciones, precios y variantes.
+3. Se edita el borrador en memoria mediante el editor visual; permite modificar nombre de carta, categorías, orden, página, visibilidad, entradas, columnas, productos, descripciones, precios y variantes. Se pueden crear páginas vacías (como una categoría inicial), mover productos varias posiciones y buscar productos por categoría o en toda la carta con salto a editor/vista previa.
 4. **Guardar cambios** persiste el borrador en Supabase pero no cambia la carta pública.
 5. **Publicar en el QR** activa la versión elegida. La función SQL desactiva la anterior; un índice único parcial permite una sola versión activa.
 6. Una versión activa es de solo lectura desde el panel y no puede eliminarse. Para editar la carta publicada, primero se duplica y luego se edita la copia.

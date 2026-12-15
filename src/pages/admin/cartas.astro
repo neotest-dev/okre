@@ -64,9 +64,11 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fcartas");
 
       <div class="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(22rem,.9fr)]">
         <section class="min-w-0 rounded-3xl border border-[#873620]/10 bg-[#f8f3ed] p-4 shadow-sm sm:p-6">
-          <div class="mb-5 flex items-center justify-between gap-3"><div><p class="text-xs font-bold uppercase tracking-[.16em] text-[#873620]/60">Editor de carta</p><h3 class="font-display text-lg font-semibold text-[#873620]">Sección seleccionada</h3></div><button id="add-category" type="button" class="secondary-button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Categoría</span></button></div>
+          <div class="mb-5 flex flex-wrap items-center justify-between gap-3"><div><p class="text-xs font-bold uppercase tracking-[.16em] text-[#873620]/60">Editor de carta</p><h3 class="font-display text-lg font-semibold text-[#873620]">Sección seleccionada</h3></div><div class="flex flex-wrap gap-2"><button id="add-page" type="button" class="secondary-button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM12 8v8M8 12h8"/></svg><span>Nueva página</span></button><button id="add-category" type="button" class="secondary-button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Categoría</span></button></div></div>
           <label for="category-select" class="field-label">Elige la categoría que deseas editar</label>
           <select id="category-select" class="field-input mt-1 text-base font-semibold"><option>Selecciona una carta</option></select>
+          <div class="mt-4 grid gap-2 sm:grid-cols-[minmax(0,1fr)_12rem]"><label class="field-label">Buscar producto o categoría<input id="menu-search" type="search" class="field-input" placeholder="Ej.: cau cau" autocomplete="off"></label><label class="field-label">Buscar en<select id="menu-search-scope" class="field-input"><option value="all">Toda la carta</option><option value="current">Categoría seleccionada</option></select></label></div>
+          <div id="menu-search-results" class="menu-search-results mt-2 hidden" aria-live="polite"></div>
           <div id="category-editor" class="mt-4"></div>
         </section>
 
@@ -107,6 +109,9 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fcartas");
   const sourceEl = document.getElementById("source-menu") as HTMLSelectElement;
   const versionSelect = document.getElementById("version-select") as HTMLSelectElement;
   const categorySelect = document.getElementById("category-select") as HTMLSelectElement;
+  const menuSearch = document.getElementById("menu-search") as HTMLInputElement;
+  const menuSearchScope = document.getElementById("menu-search-scope") as HTMLSelectElement;
+  const menuSearchResults = document.getElementById("menu-search-results")!;
   const categoryEditor = document.getElementById("category-editor")!;
   const preview = document.getElementById("menu-preview")!;
   const message = document.getElementById("menu-message")!;
@@ -140,6 +145,7 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fcartas");
     return `<svg class="lucide-icon" width="${size}" height="${size}" style="width:${size}px;height:${size}px;flex:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${shapes[name] ?? ""}</svg>`;
   };
   const selectedCategory = () => draft[selectedCategoryIndex] ?? null;
+  const lastPageNumber = () => Math.max(0, ...draft.map((category) => Number(category.pagina) || 0));
   const setButtonBusy = (button: HTMLButtonElement | undefined, label: string) => {
     if (!button) return () => {};
     const content = button.innerHTML;
@@ -183,6 +189,7 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fcartas");
     editMessage.textContent = "";
     renderEditor();
     renderVersions();
+    renderMenuSearchResults();
   }
 
   function renderEditor() {
@@ -201,6 +208,7 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fcartas");
     (document.getElementById("save-menu") as HTMLButtonElement).disabled = active;
     (document.getElementById("publish-menu") as HTMLButtonElement).disabled = active;
     (document.getElementById("delete-menu") as HTMLButtonElement).disabled = active;
+    (document.getElementById("add-page") as HTMLButtonElement).disabled = active || draft.length >= 40 || lastPageNumber() >= 40;
 
     categorySelect.innerHTML = draft.map((c, i) => `<option value="${i}" ${i === selectedCategoryIndex ? "selected" : ""}>${i + 1}. ${esc(c.titulo || "Categoría sin nombre")}${c.oculta ? " · oculta" : ""}</option>`).join("");
     if (!draft.length) {
@@ -218,7 +226,7 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fcartas");
         </div>
         <div class="category-fields">
           <label class="field-label">Nombre de la categoría<input class="field-input" data-f="titulo" value="${esc(c.titulo)}" ${active ? "disabled" : ""}></label>
-          <label class="field-label">Página del libro<input class="field-input" type="number" min="1" data-f="pagina" value="${c.pagina}" ${active ? "disabled" : ""}></label>
+          <label class="field-label">Página del libro<input class="field-input" type="number" min="1" max="40" data-f="pagina" value="${c.pagina}" ${active ? "disabled" : ""}></label>
         </div>
         <label class="field-label mt-3 block">Subtítulo o nota<input class="field-input" data-f="subtitulo" value="${esc(c.subtitulo ?? "")}" placeholder="Nota debajo del título" ${active ? "disabled" : ""}></label>
         <label class="field-label mt-3 block">Entradas opcionales, separadas por coma<input class="field-input" data-f="entradas" value="${esc((c.entradas ?? []).join(", "))}" placeholder="Sopa, tequeños" ${active ? "disabled" : ""}></label>
@@ -227,12 +235,12 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fcartas");
       </div>
       <div class="mt-5 flex flex-wrap items-center justify-between gap-2"><div><p class="text-xs font-bold uppercase tracking-wide text-stone-500">Contenido</p><h4 class="font-display text-lg font-semibold text-[#873620]">Productos de esta sección</h4></div><button type="button" class="secondary-button" data-a="padd" ${active ? "disabled" : ""}>+ Producto</button></div>
       <div class="mt-3 space-y-3">${c.platos.map((item, pi) => `
-        <article class="product-editor-card">
+        <article class="product-editor-card" data-product-editor="${selectedCategoryIndex}-${pi}">
             <div class="product-fields min-w-0">
               <label class="field-label min-w-0">Producto<input class="field-input" data-p="${pi}" data-f="nombre" value="${esc(item.nombre)}" ${active ? "disabled" : ""}></label>
               ${item.variantes?.length ? `<div class="variant-count"><span class="variant-count-dot"></span>${item.variantes.length} opciones de precio</div>` : `<label class="field-label min-w-0">Precio (S/)<input class="field-input" type="number" min="0" step="0.5" data-p="${pi}" data-f="precio" value="${item.precio ?? ""}" ${active ? "disabled" : ""}></label>`}
             </div>
-            <div class="product-actions mt-3"><button type="button" class="mini-button" data-a="pup" data-p="${pi}" title="Subir producto" ${active ? "disabled" : ""}>↑ <span>Subir</span></button><button type="button" class="mini-button" data-a="pdown" data-p="${pi}" title="Bajar producto" ${active ? "disabled" : ""}>↓ <span>Bajar</span></button><button type="button" class="mini-button mini-danger" data-a="pdel" data-p="${pi}" ${active ? "disabled" : ""}>Quitar</button></div>
+            <div class="product-actions mt-3"><label class="move-count-label">Posiciones<input type="number" min="1" max="${Math.max(1, c.platos.length - 1)}" step="1" value="1" data-move-step="${pi}" ${active ? "disabled" : ""}></label><button type="button" class="mini-button" data-a="pup" data-p="${pi}" title="Subir producto" ${active || pi === 0 ? "disabled" : ""}><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg><span>Subir</span></button><button type="button" class="mini-button" data-a="pdown" data-p="${pi}" title="Bajar producto" ${active || pi === c.platos.length - 1 ? "disabled" : ""}><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg><span>Bajar</span></button><button type="button" class="mini-button mini-danger" data-a="pdel" data-p="${pi}" ${active ? "disabled" : ""}>Quitar</button></div>
             ${item.variantes?.length ? `<div class="variant-list mt-3">${item.variantes.map((variant, vi) => `<div class="variant-row"><label class="field-label variant-option">Opción<input class="field-input" data-p="${pi}" data-v="${vi}" data-f="vetiqueta" value="${esc(variant.etiqueta)}" ${active ? "disabled" : ""}></label><label class="field-label variant-price">Precio (S/)<input class="field-input" type="number" min="0" step="0.5" data-p="${pi}" data-v="${vi}" data-f="vprecio" value="${variant.precio}" ${active ? "disabled" : ""}></label><button type="button" class="mini-button mini-danger variant-remove" data-a="vdel" data-p="${pi}" data-v="${vi}" ${active ? "disabled" : ""} aria-label="Quitar opción">×</button></div>`).join("")}</div>` : ""}
           <label class="field-label mt-3 block">Descripción<textarea class="field-input" rows="2" data-p="${pi}" data-f="descripcion" ${active ? "disabled" : ""}>${esc(item.descripcion ?? "")}</textarea></label>
           ${!active ? `<div class="mt-3 flex flex-wrap gap-3">${item.variantes?.length ? `<button type="button" class="text-xs font-semibold text-[#873620] underline" data-a="vadd" data-p="${pi}">+ Añadir opción de precio</button><button type="button" class="text-xs font-semibold text-stone-600 underline" data-a="single" data-p="${pi}">Convertir a precio único</button>` : `<button type="button" class="text-xs font-semibold text-[#873620] underline" data-a="vmulti" data-p="${pi}">Este producto tiene varias opciones/precios</button>`}</div>` : ""}
@@ -244,18 +252,47 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fcartas");
     if (!selected) return;
     const pageSelect = document.getElementById("preview-page") as HTMLSelectElement;
     document.getElementById("preview-name")!.textContent = draftTitle || selected.title;
-    const pages = [...new Set(draft.filter((item) => !item.oculta).map((item) => item.pagina))].sort((a, b) => a - b);
-    if (pages.length && !pages.includes(previewPage)) previewPage = pages[0];
+    const pages = [...new Set(draft.map((item) => item.pagina))].sort((a, b) => a - b);
+    if (!pages.length) pages.push(1);
+    if (!pages.includes(previewPage)) previewPage = pages[0];
     pageSelect.innerHTML = pages.map((page) => `<option value="${page}">${page === previewPage ? "✓ " : ""}Página ${page}</option>`).join("");
     pageSelect.value = String(previewPage);
     pageSelect.disabled = pages.length < 2 || selected.is_active;
-    preview.innerHTML = draft.filter((c) => !c.oculta && c.pagina === previewPage).map((c) => `
-      <section class="mb-6">
+    const sections = draft.map((c, categoryIndex) => ({ category: c, categoryIndex }))
+      .filter(({ category }) => !category.oculta && category.pagina === previewPage)
+      .map(({ category: c, categoryIndex }) => `
+      <section class="mb-6" data-preview-category="${categoryIndex}">
         ${c.entradas?.length ? `<div class="mb-3 flex items-center gap-2 border-b border-stone-800/70 pb-3"><h2 class="shrink-0 text-2xl font-bold uppercase leading-none sm:text-3xl">Entradas</h2><ul class="min-w-0 flex-1 text-lg leading-tight sm:text-2xl">${c.entradas.map((e) => `<li class="flex items-start gap-1.5"><span class="font-bold">›</span><span>${esc(e)}.</span></li>`).join("")}</ul></div>` : ""}
         <header class="mb-3 border-b border-stone-800/70 pb-2"><h2 class="font-display text-3xl font-semibold uppercase tracking-wide">${esc(c.titulo)}</h2>${c.subtitulo ? `<p class="text-sm text-stone-800">${esc(c.subtitulo)}</p>` : ""}</header>
         ${c.columnas?.length ? `<div class="mb-1 flex justify-end gap-6 pr-1 text-xs font-semibold uppercase text-stone-800">${c.columnas.map((col) => `<span class="w-14 text-right">${esc(col)}</span>`).join("")}</div>` : ""}
-        <ul class="divide-y divide-stone-800/15">${c.platos.map((item) => `<li class="py-3"><div class="flex items-baseline gap-2"><h3 class="font-semibold uppercase leading-snug">${esc(item.nombre)}</h3><span class="mb-1 flex-1 border-b border-dashed border-stone-800/50"></span>${item.precio !== undefined ? `<span class="font-bold tabular-nums">${Number(item.precio).toFixed(2)}</span>` : ""}${item.variantes?.length && !c.columnas?.length ? `<span class="flex shrink-0 flex-col text-right font-bold tabular-nums whitespace-nowrap">${item.variantes.map((v) => `<span><span class="mr-2 text-xs font-normal">${esc(v.etiqueta)}</span>${Number(v.precio).toFixed(2)}</span>`).join("")}</span>` : ""}${item.variantes?.length && c.columnas?.length ? `<span class="flex gap-6 font-bold tabular-nums">${item.variantes.map((v) => `<span class="w-14 text-right">${Number(v.precio).toFixed(2)}</span>`).join("")}</span>` : ""}</div>${item.descripcion ? `<p class="mt-0.5 max-w-[85%] text-xs leading-snug text-stone-800">${esc(item.descripcion)}</p>` : ""}</li>`).join("")}</ul>
-      </section>`).join("") || '<p class="p-5 text-center text-sm">No hay secciones visibles en esta carta.</p>';
+        <ul class="divide-y divide-stone-800/15">${c.platos.map((item, productIndex) => `<li class="py-3" data-preview-product="${categoryIndex}-${productIndex}"><div class="flex items-baseline gap-2"><h3 class="font-semibold uppercase leading-snug">${esc(item.nombre)}</h3><span class="mb-1 flex-1 border-b border-dashed border-stone-800/50"></span>${item.precio !== undefined ? `<span class="font-bold tabular-nums">${Number(item.precio).toFixed(2)}</span>` : ""}${item.variantes?.length && !c.columnas?.length ? `<span class="flex shrink-0 flex-col text-right font-bold tabular-nums whitespace-nowrap">${item.variantes.map((v) => `<span><span class="mr-2 text-xs font-normal">${esc(v.etiqueta)}</span>${Number(v.precio).toFixed(2)}</span>`).join("")}</span>` : ""}${item.variantes?.length && c.columnas?.length ? `<span class="flex gap-6 font-bold tabular-nums">${item.variantes.map((v) => `<span class="w-14 text-right">${Number(v.precio).toFixed(2)}</span>`).join("")}</span>` : ""}</div>${item.descripcion ? `<p class="mt-0.5 max-w-[85%] text-xs leading-snug text-stone-800">${esc(item.descripcion)}</p>` : ""}</li>`).join("")}</ul>
+      </section>`).join("");
+    preview.innerHTML = sections || `<p class="p-5 text-center text-sm text-stone-600">La página ${previewPage} está vacía. Añade una categoría para que aparezca en la carta.</p>`;
+  }
+
+  const searchKey = (value: string) => value.toLocaleLowerCase("es").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+  function renderMenuSearchResults() {
+    const query = searchKey(menuSearch.value);
+    if (!query) { menuSearchResults.innerHTML = ""; menuSearchResults.classList.add("hidden"); return; }
+    const currentOnly = menuSearchScope.value === "current";
+    const matches: { categoryIndex: number; productIndex: number; productName: string; categoryName: string; page: number }[] = [];
+    draft.forEach((category, categoryIndex) => {
+      if (currentOnly && categoryIndex !== selectedCategoryIndex) return;
+      const categoryMatches = searchKey(category.titulo).includes(query);
+      if (!category.platos.length && categoryMatches) {
+        matches.push({ categoryIndex, productIndex: -1, productName: "Abrir categoría", categoryName: category.titulo, page: category.pagina });
+        return;
+      }
+      category.platos.forEach((product, productIndex) => {
+        if (categoryMatches || searchKey(product.nombre).includes(query) || searchKey(product.descripcion ?? "").includes(query)) {
+          matches.push({ categoryIndex, productIndex, productName: product.nombre, categoryName: category.titulo, page: category.pagina });
+        }
+      });
+    });
+    menuSearchResults.classList.remove("hidden");
+    menuSearchResults.innerHTML = matches.length
+      ? `<p class="menu-search-heading">${matches.length} resultado${matches.length === 1 ? "" : "s"}</p>${matches.slice(0, 50).map((match) => `<button type="button" class="menu-search-result" data-category-index="${match.categoryIndex}" data-product-index="${match.productIndex}"><span class="menu-search-result-icon">${icon("edit", 15)}</span><span class="min-w-0 flex-1"><b class="block truncate text-stone-800">${esc(match.productName)}</b><span class="block truncate text-xs text-stone-500">${esc(match.categoryName)} · Página ${match.page}</span></span><svg class="size-4 shrink-0 text-stone-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>`).join("")}${matches.length > 50 ? `<p class="px-3 py-2 text-xs text-stone-500">Mostrando 50 de ${matches.length} resultados.</p>` : ""}`
+      : '<p class="px-3 py-3 text-sm text-stone-500">No se encontraron productos o categorías.</p>';
   }
 
   function markDirty() {
@@ -276,6 +313,7 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fcartas");
     dirty = false;
     renderEditor();
     renderVersions();
+    renderMenuSearchResults();
   }
 
   async function createCopy(title: string, sourceId: string, trigger?: HTMLButtonElement) {
@@ -452,6 +490,39 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fcartas");
     const category = selectedCategory();
     if (category && !category.oculta) previewPage = category.pagina;
     renderEditor();
+    renderMenuSearchResults();
+  });
+  menuSearch.addEventListener("input", renderMenuSearchResults);
+  menuSearchScope.addEventListener("change", renderMenuSearchResults);
+  const scrollPreviewTo = (target: HTMLElement | null) => {
+    if (!target) return;
+    const containerRect = preview.getBoundingClientRect();
+    const targetRect = target.getBoundingClientRect();
+    const top = preview.scrollTop + targetRect.top - containerRect.top - preview.clientHeight / 2 + targetRect.height / 2;
+    preview.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+  };
+  menuSearchResults.addEventListener("click", (event) => {
+    const button = (event.target as HTMLElement).closest<HTMLButtonElement>("button[data-category-index]");
+    if (!button || !draft.length) return;
+    selectedCategoryIndex = Number(button.dataset.categoryIndex);
+    const category = selectedCategory();
+    if (!category) return;
+    previewPage = Number(category.pagina) || 1;
+    renderEditor();
+    renderMenuSearchResults();
+    const productIndex = Number(button.dataset.productIndex);
+    window.setTimeout(() => {
+      if (productIndex >= 0) {
+        const editorProduct = categoryEditor.querySelector<HTMLElement>(`[data-product-editor="${selectedCategoryIndex}-${productIndex}"]`);
+        editorProduct?.scrollIntoView({ behavior: "smooth", block: "center" });
+        editorProduct?.classList.add("product-search-highlight");
+        window.setTimeout(() => editorProduct?.classList.remove("product-search-highlight"), 1800);
+        scrollPreviewTo(preview.querySelector<HTMLElement>(`[data-preview-product="${selectedCategoryIndex}-${productIndex}"]`));
+      } else {
+        categoryEditor.scrollIntoView({ behavior: "smooth", block: "center" });
+        scrollPreviewTo(preview.querySelector<HTMLElement>(`[data-preview-category="${selectedCategoryIndex}"]`));
+      }
+    }, 120);
   });
   (document.getElementById("preview-page") as HTMLSelectElement).addEventListener("change", () => {
     previewPage = Number((document.getElementById("preview-page") as HTMLSelectElement).value) || 1;
@@ -467,7 +538,10 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fcartas");
     const value = input.type === "checkbox" ? (input as HTMLInputElement).checked : input.value;
     const pi = input.dataset.p === undefined ? undefined : Number(input.dataset.p);
     if (pi === undefined) {
-      if (f === "pagina") c.pagina = Number(value) || 1;
+      if (f === "pagina") {
+        c.pagina = Math.max(1, Math.min(40, Number(value) || 1));
+        input.value = String(c.pagina);
+      }
       else if (f === "oculta") c.oculta = Boolean(value);
       else if (f === "columnas" || f === "entradas") c[f] = String(value).split(",").map((s) => s.trim()).filter(Boolean);
       else c[f === "titulo" ? "titulo" : "subtitulo"] = String(value);
@@ -483,6 +557,7 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fcartas");
     if (pi === undefined && f === "pagina" && !c.oculta) previewPage = c.pagina;
     markDirty();
     renderPreview();
+    if (menuSearch.value) renderMenuSearchResults();
   });
 
   categoryEditor.addEventListener("click", async (event) => {
@@ -501,8 +576,18 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fcartas");
       case "cdown": if (selectedCategoryIndex < draft.length - 1) { [draft[selectedCategoryIndex + 1], draft[selectedCategoryIndex]] = [draft[selectedCategoryIndex], draft[selectedCategoryIndex + 1]]; selectedCategoryIndex++; } break;
       case "padd": c.platos.push({ nombre: "Nuevo producto", descripcion: "", precio: 0 }); break;
       case "pdel": if (await askForConfirmation({ eyebrow: "Quitar producto", title: "¿Quitar este producto?", description: `“${item.nombre}” se quitará de este borrador. Guarda los cambios para conservarlos.`, acceptLabel: "Quitar producto", danger: true, icon: "trash" })) c.platos.splice(pi, 1); else return; break;
-      case "pup": if (pi > 0) [c.platos[pi - 1], c.platos[pi]] = [c.platos[pi], c.platos[pi - 1]]; break;
-      case "pdown": if (pi < c.platos.length - 1) [c.platos[pi + 1], c.platos[pi]] = [c.platos[pi], c.platos[pi + 1]]; break;
+      case "pup": {
+        const steps = Math.max(1, Math.min(c.platos.length - 1, Number(categoryEditor.querySelector<HTMLInputElement>(`[data-move-step="${pi}"]`)?.value) || 1));
+        const destination = Math.max(0, pi - steps);
+        if (destination !== pi) { c.platos.splice(pi, 1); c.platos.splice(destination, 0, item); }
+        break;
+      }
+      case "pdown": {
+        const steps = Math.max(1, Math.min(c.platos.length - 1, Number(categoryEditor.querySelector<HTMLInputElement>(`[data-move-step="${pi}"]`)?.value) || 1));
+        const destination = Math.min(c.platos.length - 1, pi + steps);
+        if (destination !== pi) { c.platos.splice(pi, 1); c.platos.splice(destination, 0, item); }
+        break;
+      }
       case "vmulti": item.variantes = [{ etiqueta: "Personal", precio: Number(item.precio ?? 0) }]; delete item.precio; break;
       case "vadd": item.variantes!.push({ etiqueta: "Nueva opción", precio: 0 }); break;
       case "vdel":
@@ -513,15 +598,29 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fcartas");
     }
     dirty = true;
     renderEditor();
+    renderMenuSearchResults();
     renderVersions();
   });
 
   document.getElementById("add-category")!.addEventListener("click", () => {
     if (!selected || selected.is_active) return;
-    draft.push({ titulo: "Nueva categoría", pagina: Math.max(1, ...draft.map((c) => Number(c.pagina) || 1)), subtitulo: "", columnas: [], platos: [] });
+    if (draft.length >= 40) { announce(editMessage, "La carta ya tiene el máximo de 40 categorías.", false); return; }
+    draft.push({ titulo: "Nueva categoría", pagina: Math.max(1, lastPageNumber()), subtitulo: "", columnas: [], platos: [] });
     selectedCategoryIndex = draft.length - 1;
+    previewPage = draft[selectedCategoryIndex].pagina;
     dirty = true;
-    renderEditor(); renderVersions();
+    renderEditor(); renderMenuSearchResults(); renderVersions();
+  });
+  document.getElementById("add-page")!.addEventListener("click", () => {
+    if (!selected || selected.is_active) return;
+    const newPage = lastPageNumber() + 1;
+    if (newPage > 40 || draft.length >= 40) { announce(editMessage, "La carta ya alcanzó el máximo de 40 páginas/categorías.", false); return; }
+    draft.push({ titulo: `Nueva página ${newPage}`, pagina: newPage, subtitulo: "", columnas: [], platos: [] });
+    selectedCategoryIndex = draft.length - 1;
+    previewPage = newPage;
+    dirty = true;
+    renderEditor(); renderMenuSearchResults(); renderVersions();
+    categoryEditor.scrollIntoView({ behavior: "smooth", block: "start" });
   });
   document.getElementById("save-menu")!.addEventListener("click", (event) => saveDraft(event.currentTarget as HTMLButtonElement));
   document.getElementById("publish-menu")!.addEventListener("click", async () => {
@@ -590,9 +689,19 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fcartas");
     .cartas-management .category-fields { grid-template-columns: minmax(0, 1fr) minmax(7rem, 9rem); align-items: end; }
   }
   .cartas-management .product-editor-card { container-type: inline-size; }
+  .cartas-management .product-search-highlight { animation: product-search-highlight 1.8s ease-out; }
+  @keyframes product-search-highlight { 0%, 55% { border-color: #873620; box-shadow: 0 0 0 4px rgb(135 54 32 / .14); } 100% { border-color: #e7e5e4; box-shadow: none; } }
   .cartas-management .field-label { min-width: 0; }
   .cartas-management .product-fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; min-width: 0; }
   .cartas-management .product-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+  .cartas-management .move-count-label { display: inline-flex; min-height: 2.5rem; align-items: center; gap: .4rem; border: 1px solid #e7ded8; border-radius: .65rem; background: #fff; padding: .25rem .55rem; color: #78716c; font-size: .7rem; font-weight: 700; }
+  .cartas-management .move-count-label input { width: 3.25rem; border: 0; background: transparent; padding: .25rem; color: #292524; text-align: center; font-size: .875rem; outline: none; }
+  .cartas-management .menu-search-results { max-height: 18rem; overflow-y: auto; border: 1px solid #e7ded8; border-radius: 1rem; background: #fff; box-shadow: 0 8px 20px -18px rgb(41 37 36 / .35); }
+  .cartas-management .menu-search-heading { border-bottom: 1px solid #f0e8e3; padding: .55rem .75rem; color: #78716c; font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
+  .cartas-management .menu-search-result { display: flex; width: 100%; align-items: center; gap: .65rem; border-bottom: 1px solid #f5f1ed; padding: .7rem .75rem; text-align: left; transition: background .15s; }
+  .cartas-management .menu-search-result:last-child { border-bottom: 0; }
+  .cartas-management .menu-search-result:hover, .cartas-management .menu-search-result:focus-visible { background: #fcf6f1; outline: none; }
+  .cartas-management .menu-search-result-icon { display: grid; width: 2rem; height: 2rem; flex: none; place-items: center; border-radius: .65rem; background: #f8eee9; color: #873620; }
   .cartas-management .variant-list { display: grid; min-width: 0; gap: .5rem; }
   .cartas-management .variant-row { display: grid; grid-template-columns: minmax(0, 1fr) 2.5rem; grid-template-areas: "option option" "price remove"; align-items: end; gap: .5rem; min-width: 0; width: 100%; border-radius: .75rem; background: #fcfaf7; padding: .625rem; }
   .cartas-management .variant-option { grid-area: option; }
