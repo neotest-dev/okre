@@ -39,6 +39,8 @@ administrativas y valida la cookie revocable del kiosco antes de aceptar un PIN.
    - `supabase/migrations/202612140007_partial_shift_payments.sql`
    - `supabase/migrations/202612140008_auto_missed_exit.sql`
    - `supabase/migrations/202612140009_attendance_day_classification.sql`
+   - `supabase/migrations/202612140010_remove_permission_classification.sql`
+   - `supabase/migrations/202612140011_schedule_and_attendance_start.sql`
 3. Comprueba que terminan sin errores. La primera crea asistencia y
    administradores; la segunda agrega versiones de carta y publicación; la
    tercera habilita eliminar borradores con registro de auditoría; la cuarta
@@ -50,8 +52,9 @@ administrativas y valida la cookie revocable del kiosco antes de aceptar un PIN.
    adelanta el inicio permitido del turno día a las 07:30; la décima permite registrar
    pagos parciales por cantidad de turnos; la undécima cierra turnos sin salida al vencer
    su ventana y los marca como «Sin marcación»; la duodécima permite que el administrador
-   clasifique días sin registros como permiso, día libre o falta. No crean
-   usuarios ni datos demo.
+   clasifique días sin registros; la decimotercera elimina «permiso» y deja solo
+   día libre o falta (con nota opcional para justificar); la decimocuarta agrega el corte
+   global de asistencia y los días de descanso semanales por trabajador. No crean usuarios ni datos demo.
 
 No ejecutes la migración si no has revisado primero el SQL. La aplicación no la
 ejecuta automáticamente.
@@ -128,7 +131,11 @@ Si ya existe una entrada y vence la ventana de salida, el kiosco/dashboard/repor
 reconcilian el turno como «Sin marcación»; el cierre estimado delimita las horas y
 el administrador puede corregirlo con la hora real. No se generan ausencias sin
 entrada automáticamente: el reporte muestra cada día sin marcación para que el
-administrador lo clasifique manualmente como permiso, día libre o falta.
+administrador lo clasifique manualmente como día libre o falta (con nota opcional
+para explicar el motivo, p. ej. enfermedad). Ninguno de esos días se paga.
+El control de asistencia empieza en la fecha global configurada en Reportes (si está
+vacía, en la fecha de incorporación de cada trabajador); los días anteriores a ese corte
+y los días de descanso semanales configurados en Personal no se listan.
 La semana de reportes y pagos empieza el domingo y termina el sábado.
 
 ## 6. Probar localmente

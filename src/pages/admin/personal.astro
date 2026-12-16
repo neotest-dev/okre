@@ -22,6 +22,18 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fpersonal");
       <label class="field-label">Cargo<select name="role" class="field-input"><option>Cocinero</option><option>Ayudante de cocina</option><option>Mesero</option><option>Cajero</option><option>Otros</option></select></label>
       <label class="field-label">Fecha de incorporación<input name="hired_on" type="date" class="field-input" required /></label>
       <label class="field-label">PIN de 6 dígitos<input name="pin" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="new-password" class="field-input" required /></label>
+      <fieldset class="day-off-fieldset sm:col-span-2 lg:col-span-5">
+        <legend class="field-label">Día(s) de descanso semanal <span class="font-normal text-stone-500">(no se listan como faltas)</span></legend>
+        <div class="day-off-options mt-1.5">
+          <label class="day-off-option"><input type="checkbox" name="day_off_weekdays" value="0" /> Dom</label>
+          <label class="day-off-option"><input type="checkbox" name="day_off_weekdays" value="1" /> Lun</label>
+          <label class="day-off-option"><input type="checkbox" name="day_off_weekdays" value="2" /> Mar</label>
+          <label class="day-off-option"><input type="checkbox" name="day_off_weekdays" value="3" /> Mié</label>
+          <label class="day-off-option"><input type="checkbox" name="day_off_weekdays" value="4" /> Jue</label>
+          <label class="day-off-option"><input type="checkbox" name="day_off_weekdays" value="5" /> Vie</label>
+          <label class="day-off-option"><input type="checkbox" name="day_off_weekdays" value="6" /> Sáb</label>
+        </div>
+      </fieldset>
       <div class="sm:col-span-2 lg:col-span-5"><button class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#873620] px-5 py-2.5 font-bold text-white shadow-sm transition hover:bg-[#6f2b19] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#873620]/40"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Crear trabajador</button><span id="create-message" class="ml-3 text-sm font-semibold" role="status" aria-live="polite"></span></div>
     </form>
   </section>
@@ -44,6 +56,9 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fpersonal");
 
 <script>
   const roles = ["Cocinero", "Ayudante de cocina", "Mesero", "Cajero", "Otros"];
+  const dayLabels = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
+  const dayOffText = (employee: any) => (employee.day_off_weekdays ?? []).map(Number).filter((day: number) => dayLabels[day]).map((day: number) => dayLabels[day]).join(", ");
+  const isDayOff = (employee: any, day: number) => (employee.day_off_weekdays ?? []).map(Number).includes(day);
   const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
   const todayLima = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Lima", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
   const createForm = document.getElementById("create-employee") as HTMLFormElement;
@@ -68,7 +83,7 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fpersonal");
       <details class="employee-card rounded-2xl border border-stone-200 bg-white p-4 shadow-sm transition sm:p-5" data-id="${esc(e.id)}">
         <summary class="employee-summary flex cursor-pointer list-none flex-wrap items-center gap-3 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-[#873620]/30">
           <span class="employee-avatar grid size-11 shrink-0 place-items-center rounded-xl bg-[#873620]/[.07] text-[#873620]"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/></svg></span>
-          <span class="min-w-0 flex-1"><span class="block truncate font-bold text-stone-900">${esc(e.full_name)}</span><span class="mt-1 inline-flex rounded-full bg-stone-100 px-2 py-0.5 text-xs font-medium text-stone-600">${esc(e.role)}</span></span>
+          <span class="min-w-0 flex-1"><span class="block truncate font-bold text-stone-900">${esc(e.full_name)}</span><span class="mt-1 inline-flex rounded-full bg-stone-100 px-2 py-0.5 text-xs font-medium text-stone-600">${esc(e.role)}</span>${dayOffText(e) ? `<span class="mt-1 ml-1 inline-flex rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">Descansa: ${esc(dayOffText(e))}</span>` : ""}</span>
           <span class="employee-status ${e.active ? "employee-status-active" : "employee-status-inactive"}"><span class="size-1.5 rounded-full ${e.active ? "bg-green-600" : "bg-stone-500"}"></span>${e.active ? "Activo" : "Inactivo"}</span>
           <span class="employee-chevron grid size-8 shrink-0 place-items-center rounded-full text-stone-500 transition"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></span>
         </summary>
@@ -77,6 +92,10 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fpersonal");
           <label class="field-label min-w-0">Cargo<select name="role" class="field-input">${roles.map((role) => `<option ${role === e.role ? "selected" : ""}>${esc(role)}</option>`).join("")}</select></label>
           <label class="field-label min-w-0">Fecha de incorporación<input name="hired_on" type="date" class="field-input" value="${esc(e.hired_on)}" required /></label>
           <label class="field-label min-w-0">Cambiar PIN <span class="font-normal text-stone-500">(opcional)</span><input name="pin" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="new-password" class="field-input" placeholder="Solo si deseas cambiarlo" /><span class="mt-1 block text-xs font-normal text-stone-500">Debe tener seis dígitos únicos.</span></label>
+          <fieldset class="day-off-fieldset sm:col-span-2 lg:col-span-5">
+            <legend class="field-label">Día(s) de descanso semanal <span class="font-normal text-stone-500">(no se listan como faltas)</span></legend>
+            <div class="day-off-options mt-1.5">${dayLabels.map((label, value) => `<label class="day-off-option"><input type="checkbox" name="day_off_weekdays" value="${value}" ${isDayOff(e, value) ? "checked" : ""} /> ${label}</label>`).join("")}</div>
+          </fieldset>
           <div class="flex flex-col gap-4 sm:col-span-2 sm:flex-row sm:items-center sm:justify-between lg:col-span-5">
             <label class="inline-flex min-h-11 items-center gap-2.5 rounded-xl border border-stone-200 bg-[#fcfaf8] px-3.5 text-sm font-semibold text-stone-700"><input name="active" type="checkbox" class="size-4 accent-[#873620]" ${e.active ? "checked" : ""} /> Trabajador activo</label>
             <div class="flex flex-wrap items-center gap-3"><span class="save-message text-sm font-semibold" role="status" aria-live="polite"></span><div class="flex flex-col-reverse gap-2 sm:flex-row"><button type="button" class="delete-employee-button inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-red-200 bg-white px-4 py-2.5 text-sm font-bold text-red-700 transition hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-300" data-id="${esc(e.id)}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m5 5v6m4-6v6"/></svg>Eliminar trabajador</button><button class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#873620] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#6f2b19] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#873620]/40"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg>Guardar cambios</button></div></div>
@@ -99,7 +118,9 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fpersonal");
   createForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     const fields = new FormData(createForm);
-    const response = await fetch("/api/admin/employees", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.fromEntries(fields)) });
+    const payload = Object.fromEntries(fields) as Record<string, unknown>;
+    payload.day_off_weekdays = fields.getAll("day_off_weekdays").map(Number);
+    const response = await fetch("/api/admin/employees", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
     const data = await response.json();
     const result = document.getElementById("create-message")!;
     result.textContent = response.ok ? "Trabajador creado." : data.error ?? "Error.";
@@ -111,10 +132,11 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fpersonal");
     if (!form) return;
     event.preventDefault();
     const fields = new FormData(form);
-    const payload = Object.fromEntries(fields);
-    payload.active = String(fields.has("active"));
+    const payload = Object.fromEntries(fields) as Record<string, unknown>;
+    payload.active = fields.has("active");
+    payload.day_off_weekdays = fields.getAll("day_off_weekdays").map(Number);
     const response = await fetch(`/api/admin/employees/${encodeURIComponent(form.closest("details")!.dataset.id!)}`, {
-      method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...payload, active: fields.has("active") }),
+      method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
     });
     const data = await response.json();
     const status = form.querySelector(".save-message")!;
@@ -186,6 +208,10 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fpersonal");
   .delete-employee-modal[open] { position: fixed; inset: 0; margin: auto; max-height: calc(100dvh - 2rem); overflow-y: auto; }
   .delete-employee-modal::backdrop { background: rgb(28 25 23 / .52); backdrop-filter: blur(3px); }
   .delete-employee-modal button:disabled { cursor: wait; opacity: .6; }
+  .day-off-fieldset { @apply min-w-0; }
+  .day-off-options { @apply flex flex-wrap gap-2; }
+  .day-off-option { @apply inline-flex cursor-pointer select-none items-center gap-1.5 rounded-full border border-stone-300 bg-white px-3 py-1.5 text-xs font-semibold text-stone-600 transition has-[:checked]:border-[#873620] has-[:checked]:bg-[#873620]/10 has-[:checked]:text-[#873620]; }
+  .day-off-option input { @apply size-3.5 accent-[#873620]; }
   @media (max-width: 639px) {
     .employee-status { margin-left: auto; }
     .employee-edit-form > div:last-child > div { width: 100%; }

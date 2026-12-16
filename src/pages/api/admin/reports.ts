@@ -22,13 +22,17 @@ export async function GET({ request, cookies }: { request: Request; cookies: imp
   const end = new Date(limaMidnight(to).getTime() + 86_400_000);
   const employeeId = params.get("employee_id");
   const role = params.get("role");
-  let employeeQuery = auth.db.from("employees").select("id, full_name, role, active, hired_on").order("full_name");
+  let employeeQuery = auth.db.from("employees").select("id, full_name, role, active, hired_on, day_off_weekdays").order("full_name");
   if (role) employeeQuery = employeeQuery.eq("role", role);
   if (employeeId) employeeQuery = employeeQuery.eq("id", employeeId);
   const { data: employees, error: employeesError } = await employeeQuery;
   if (employeesError) return json({ error: "No se pudo cargar el personal." }, 503);
+  const { data: settings, error: settingsError } = await auth.db.from("attendance_settings")
+    .select("tracking_start").eq("id", true).maybeSingle();
+  if (settingsError) return json({ error: "No se pudo cargar la configuración de asistencia. Verifica la migración SQL." }, 503);
+  const trackingStart = settings?.tracking_start ?? null;
   const employeeIds = (employees ?? []).map((employee: any) => employee.id);
-  if (!employeeIds.length) return json({ from, to, employees: [], shifts: [], payments: [] });
+  if (!employeeIds.length) return json({ from, to, trackingStart, employees: [], shifts: [], payments: [], dayStatuses: [] });
 
   const { data: shifts, error } = await auth.db.from("attendance")
     .select("id, employee_id, clock_in, clock_out, source, employee:employees(id, full_name, role)")
@@ -53,7 +57,7 @@ export async function GET({ request, cookies }: { request: Request; cookies: imp
     const toMs = Math.min(s.clock_out ? new Date(s.clock_out).getTime() : rangeMs.now, rangeMs.to, rangeMs.now);
     return { ...s, hours: Number((Math.max(0, toMs - fromMs) / 3_600_000).toFixed(2)) };
   });
-  return json({ from, to, employees: employees ?? [], shifts: rows, payments: payments ?? [], dayStatuses: dayStatuses ?? [] });
+  return json({ from, to, trackingStart, employees: employees ?? [], shifts: rows, payments: payments ?? [], dayStatuses: dayStatuses ?? [] });
 }
 
 export async function POST({ request, cookies }: { request: Request; cookies: import("astro").AstroCookies }) {
