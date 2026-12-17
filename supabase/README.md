@@ -1,10 +1,11 @@
-# Configuración del sistema de asistencia OKRE
+# Configuración del sistema de administración OKRE
 
 El QR conserva la misma ruta pública `/` y el mismo diseño. La página muestra
 la única carta activa en Supabase; si todavía no hay una carta activa o Supabase
-no responde, continúa mostrando `src/data/menu.json` como respaldo. Las páginas
-y API de asistencia/administración se ejecutan en funciones de Vercel mediante
-el adaptador oficial de Astro. No se ha aplicado ninguna migración a Supabase.
+no responde, continúa mostrando `src/data/menu.json` como respaldo. La carta
+pública y las páginas/API de administración se ejecutan en funciones de Vercel
+mediante el adaptador oficial de Astro. No se ha aplicado ninguna migración a
+Supabase.
 
 ## 1. Variables de entorno
 
@@ -21,7 +22,7 @@ El proyecto OKRE mostró `Secret API key required` al consultar la Data API con
 la Publishable key. Por eso el cliente PostgreSQL/PostgREST se usa únicamente
 en el servidor con `SUPABASE_SECRET_KEY`; el navegador nunca recibe esa clave.
 El servidor comprueba la sesión de Auth/administrador antes de las operaciones
-administrativas y valida la cookie revocable del kiosco antes de aceptar un PIN.
+administrativas; no existe acceso público al registro de turnos.
 
 ## 2. Crear las tablas (manual, una sola vez)
 
@@ -41,6 +42,7 @@ administrativas y valida la cookie revocable del kiosco antes de aceptar un PIN.
    - `supabase/migrations/202612140009_attendance_day_classification.sql`
    - `supabase/migrations/202612140010_remove_permission_classification.sql`
    - `supabase/migrations/202612140011_schedule_and_attendance_start.sql`
+   - `supabase/migrations/202612140012_manual_shifts_remove_kiosk.sql`
 3. Comprueba que terminan sin errores. La primera crea asistencia y
    administradores; la segunda agrega versiones de carta y publicación; la
    tercera habilita eliminar borradores con registro de auditoría; la cuarta
@@ -54,7 +56,9 @@ administrativas y valida la cookie revocable del kiosco antes de aceptar un PIN.
    su ventana y los marca como «Sin marcación»; la duodécima permite que el administrador
    clasifique días sin registros; la decimotercera elimina «permiso» y deja solo
    día libre o falta (con nota opcional para justificar); la decimocuarta agrega el corte
-   global de asistencia y los días de descanso semanales por trabajador. No crean usuarios ni datos demo.
+   global de asistencia y los días de descanso semanales por trabajador; la decimoquinta
+   elimina dispositivos, PIN y funciones del kiosco, y agrega el registro manual de turnos.
+   No crean usuarios ni datos demo.
 
 No ejecutes la migración si no has revisado primero el SQL. La aplicación no la
 ejecuta automáticamente.
@@ -91,52 +95,42 @@ Solo los usuarios incluidos en `admin_users` pueden entrar al panel.
 Antes de importar/publicar una carta en Supabase, `/` sigue mostrando exactamente
 el JSON de respaldo. El JSON no se sobrescribe al crear o editar borradores.
 
-## 5. Autorizar caja y crear personal
+## 5. Gestionar personal y registrar turnos
 
-1. Abre `/asistencia` en la tablet o computadora de caja. Si aún no está
-   autorizada, pulsa **Ingresar como administrador**.
-2. Después del login, en el dashboard escribe un nombre identificable (por
-   ejemplo, `Tablet caja`) y pulsa **Autorizar este equipo**. Se guardará una
-   cookie HttpOnly y se abrirá el puesto de asistencia. Esa autorización queda
-   separada de la sesión administrativa y persiste al cerrar sesión; al salir
-   desde el panel en un equipo autorizado, se regresa al puesto `/asistencia`.
-3. Para autorizar la computadora además de la tablet, repite el proceso en esa
-   computadora. Cada equipo tendrá su propio acceso revocable.
-4. En `/admin/personal`, crea a los trabajadores y asigna PIN únicos de seis
-   dígitos. Los PIN se guardan con bcrypt vía `pgcrypto`; nunca se devuelven al
-   navegador.
-5. En cada dispositivo autorizado, el trabajador ingresa su PIN; el kiosco muestra
-   nombre y cargo para confirmar identidad. Después pulsa **Entrada** o **Salida**.
-   Turno día: horario previsto 08:00–16:30; entrada y salida se permiten de
-   07:30 a 17:00. Turno noche: ambos
-   registros se permiten de 17:30 a 00:30, cruzando medianoche. La salida siempre
-   requiere una entrada abierta anterior. Las ventanas se validan en la base de
-   datos; un índice y bloqueo transaccional evitan turnos abiertos duplicados.
-   La asistencia, los reportes y las pantallas administrativas muestran hora local
-   con indicador a. m./p. m.
-
-El dashboard en `/admin` permite revocar o eliminar un kiosco. Revocar conserva
-la ficha pero bloquea nuevas marcaciones; eliminar quita el equipo de la lista
-y deja intactas las marcaciones/auditoría anteriores. En `/admin/personal` se
-pueden eliminar registros sin turnos o pagos asociados; los que tienen historial
-se desactivan para preservar la integridad de reportes/auditoría. Reportes diario, semanal y
-mensual, filtros por trabajador/cargo/estado/origen, correcciones con motivo,
-exportación XLSX (resumen, detalle y pagos), PDF mediante el diálogo de
-impresión, borrado administrativo de marcaciones con motivo/auditoría y estado
-de pago diario/semanal/mensual están en `/admin/reportes`. El administrador
-indica cuántos turnos están pagados de los turnos del periodo (por ejemplo, 4 de
-7); el panel muestra el saldo de turnos pendientes. No calcula montos salariales
-porque no hay tarifas por trabajador definidas.
-Si ya existe una entrada y vence la ventana de salida, el kiosco/dashboard/reportes
-reconcilian el turno como «Sin marcación»; el cierre estimado delimita las horas y
-el administrador puede corregirlo con la hora real. No se generan ausencias sin
-entrada automáticamente: el reporte muestra cada día sin marcación para que el
-administrador lo clasifique manualmente como día libre o falta (con nota opcional
-para explicar el motivo, p. ej. enfermedad). Ninguno de esos días se paga.
-El control de asistencia empieza en la fecha global configurada en Reportes (si está
-vacía, en la fecha de incorporación de cada trabajador); los días anteriores a ese corte
-y los días de descanso semanales configurados en Personal no se listan.
-La semana de reportes y pagos empieza el domingo y termina el sábado.
+1. Inicia sesión en `/admin/login`. El panel está en `/admin`; no existe
+   puesto de asistencia público ni autorización de dispositivos.
+2. En `/admin/personal`, crea a los trabajadores con nombre, cargo, fecha de
+   incorporación y días de descanso semanal. Ya no se asignan PIN ni hay
+   credenciales de acceso para trabajadores.
+3. En `/admin/reportes`, abre **Detalle de turnos** y usa **Registrar turno
+   manualmente** para pasar el cuaderno al sistema: elige trabajador, fecha,
+   hora de entrada, hora de salida y una nota opcional. Si la salida es menor
+   que la entrada se registra al día siguiente; entrada y salida iguales se
+   rechazan. La fecha no puede ser anterior a la incorporación del trabajador.
+4. Los turnos manuales quedan con origen «Registrado por admin». Los turnos
+   antiguos del kiosco se muestran como históricos y pueden corregirse o
+   borrarse con motivo. No hay ventanas horarias ni cierre automático de
+   salidas: el administrador ingresa la hora real de salida.
+5. En `/admin/personal` se pueden eliminar registros sin turnos o pagos
+   asociados; los que tienen historial se desactivan para preservar la
+   integridad de reportes/auditoría. Reportes diario, semanal y mensual,
+   filtros por trabajador/cargo/estado/origen, correcciones con motivo,
+   exportación XLSX (resumen, detalle y pagos), PDF mediante el diálogo de
+   impresión, borrado administrativo de turnos con motivo/auditoría y estado de
+   pago diario/semanal/mensual están en `/admin/reportes`. El administrador
+   indica cuántos turnos están pagados de los turnos del periodo (por ejemplo,
+   4 de 7); el panel muestra el saldo de turnos pendientes. No calcula montos
+   salariales porque no hay tarifas por trabajador definidas.
+6. No se generan ausencias automáticamente: el reporte muestra cada día sin
+   marcación para que el administrador lo clasifique manualmente como día libre
+   o falta (con nota opcional para explicar el motivo, p. ej. enfermedad).
+   Ninguno de esos días se paga. El control de asistencia empieza en la fecha
+   global configurada en Reportes (si está vacía, en la fecha de incorporación
+   de cada trabajador); los días anteriores a ese corte y los días de descanso
+   semanales configurados en Personal no se listan. La semana de reportes y
+   pagos empieza el domingo y termina el sábado.
+7. La asistencia, los reportes y las pantallas administrativas muestran hora
+   local con indicador a. m./p. m.
 
 ## 6. Probar localmente
 
@@ -146,9 +140,9 @@ astro dev --background
 ```
 
 Abre `http://localhost:4321/` para comprobar la carta y
-`http://localhost:4321/admin/login` para iniciar la configuración. Cuando la
-migración aún no se haya aplicado, los paneles mostrarán un error de conexión a
-las tablas; el login podrá autenticarse, pero no será administrador hasta que
+`http://localhost:4321/admin/login` para iniciar la configuración. Cuando las
+migraciones aún no se hayan aplicado, los paneles mostrarán un error de conexión
+a las tablas; el login podrá autenticarse, pero no será administrador hasta que
 se complete el bootstrap.
 
 Comprobaciones del código:

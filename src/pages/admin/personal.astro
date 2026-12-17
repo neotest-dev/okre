@@ -16,12 +16,11 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fpersonal");
   </section>
 
   <section class="mb-5 rounded-3xl border border-[#873620]/10 bg-[#fffdfb] p-5 shadow-sm sm:p-6">
-    <div class="mb-4 flex items-start gap-3"><span class="grid size-11 shrink-0 place-items-center rounded-2xl bg-[#873620]/[.07] text-[#873620]"><svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM19 8v6m3-3h-6"/></svg></span><div><h2 class="font-display text-xl font-semibold text-[#873620]">Registrar trabajador</h2><p class="mt-1 text-sm text-stone-600">El PIN debe tener seis dígitos, ser único y no se vuelve a mostrar después de guardarlo.</p></div></div>
+    <div class="mb-4 flex items-start gap-3"><span class="grid size-11 shrink-0 place-items-center rounded-2xl bg-[#873620]/[.07] text-[#873620]"><svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM19 8v6m3-3h-6"/></svg></span><div><h2 class="font-display text-xl font-semibold text-[#873620]">Registrar trabajador</h2><p class="mt-1 text-sm text-stone-600">Agrega a cada persona para poder registrar sus turnos manualmente en Reportes.</p></div></div>
     <form id="create-employee" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
       <label class="field-label lg:col-span-2">Nombres y apellidos<input name="full_name" class="field-input" required maxlength="120" autocomplete="name" /></label>
       <label class="field-label">Cargo<select name="role" class="field-input"><option>Cocinero</option><option>Ayudante de cocina</option><option>Mesero</option><option>Cajero</option><option>Otros</option></select></label>
       <label class="field-label">Fecha de incorporación<input name="hired_on" type="date" class="field-input" required /></label>
-      <label class="field-label">PIN de 6 dígitos<input name="pin" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="new-password" class="field-input" required /></label>
       <fieldset class="day-off-fieldset sm:col-span-2 lg:col-span-5">
         <legend class="field-label">Día(s) de descanso semanal <span class="font-normal text-stone-500">(no se listan como faltas)</span></legend>
         <div class="day-off-options mt-1.5">
@@ -91,7 +90,6 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fpersonal");
           <label class="field-label min-w-0 lg:col-span-2">Nombre y apellidos<input name="full_name" class="field-input" value="${esc(e.full_name)}" required maxlength="120" autocomplete="name" /></label>
           <label class="field-label min-w-0">Cargo<select name="role" class="field-input">${roles.map((role) => `<option ${role === e.role ? "selected" : ""}>${esc(role)}</option>`).join("")}</select></label>
           <label class="field-label min-w-0">Fecha de incorporación<input name="hired_on" type="date" class="field-input" value="${esc(e.hired_on)}" required /></label>
-          <label class="field-label min-w-0">Cambiar PIN <span class="font-normal text-stone-500">(opcional)</span><input name="pin" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="new-password" class="field-input" placeholder="Solo si deseas cambiarlo" /><span class="mt-1 block text-xs font-normal text-stone-500">Debe tener seis dígitos únicos.</span></label>
           <fieldset class="day-off-fieldset sm:col-span-2 lg:col-span-5">
             <legend class="field-label">Día(s) de descanso semanal <span class="font-normal text-stone-500">(no se listan como faltas)</span></legend>
             <div class="day-off-options mt-1.5">${dayLabels.map((label, value) => `<label class="day-off-option"><input type="checkbox" name="day_off_weekdays" value="${value}" ${isDayOff(e, value) ? "checked" : ""} /> ${label}</label>`).join("")}</div>

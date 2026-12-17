@@ -19,29 +19,6 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin");
     </section>
 
     <section class="dashboard-panel rounded-3xl bg-[#f8f3ed] p-5 shadow-sm sm:p-6">
-      <div class="flex flex-wrap items-start justify-between gap-3">
-        <div><h2 class="font-display text-xl font-semibold text-[#873620]">Dispositivo de caja</h2>
-          <p class="mt-1 max-w-2xl text-sm text-stone-600">Autoriza esta tablet o computadora. Luego los trabajadores podrán registrar entrada y salida en <code>/asistencia</code> con su PIN.</p></div>
-        <a href="/asistencia" class="rounded-xl border border-[#873620]/25 px-4 py-2 text-sm font-semibold text-[#873620]">Abrir asistencia</a>
-      </div>
-      <form id="device-form" class="mt-4 flex flex-col gap-2 sm:flex-row">
-        <input id="device-label" class="form-input flex-1" placeholder="Ej.: Tablet caja, PC caja" maxlength="100" required />
-        <button class="rounded-xl bg-[#873620] px-5 py-3 font-bold text-white">Autorizar este equipo</button>
-      </form>
-      <p id="device-message" class="mt-3 text-sm font-semibold" role="status"></p>
-      <ul id="device-list" class="mt-4 divide-y divide-stone-200"></ul>
-    </section>
-
-    <dialog id="delete-device-modal" class="delete-device-modal rounded-3xl border border-stone-200 bg-[#fffdfb] p-0 shadow-2xl">
-      <form id="delete-device-form" class="p-6 sm:p-7">
-        <div class="flex items-start gap-3"><span class="grid size-11 shrink-0 place-items-center rounded-2xl bg-red-50 text-red-700"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m5 5v6m4-6v6"/></svg></span><div><h2 class="font-display text-xl font-semibold text-stone-900">Eliminar dispositivo</h2><p class="mt-1 text-sm leading-relaxed text-stone-600">Se quitará <b id="delete-device-label"></b> de la lista y ya no podrá marcar asistencia. Los turnos y registros de auditoría anteriores se conservan.</p></div></div>
-        <label class="mt-5 block text-sm font-semibold text-stone-800">Motivo de eliminación <span class="text-red-700">*</span><textarea name="reason" required minlength="3" maxlength="1000" rows="3" class="mt-1.5 block w-full rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-sm font-normal outline-none focus:border-red-600 focus:ring-2 focus:ring-red-600/15" placeholder="Ej.: equipo reemplazado o dado de baja."></textarea></label>
-        <p id="delete-device-message" class="mt-3 min-h-5 text-sm font-semibold" role="status" aria-live="polite"></p>
-        <div class="mt-4 flex flex-col-reverse justify-end gap-2 sm:flex-row"><button id="cancel-delete-device" type="button" class="rounded-xl border border-stone-300 bg-white px-4 py-2.5 text-sm font-bold text-stone-700 hover:bg-stone-50">Cancelar</button><button id="confirm-delete-device" type="submit" class="inline-flex items-center justify-center gap-2 rounded-xl bg-red-700 px-4 py-2.5 text-sm font-bold text-white shadow-sm hover:bg-red-800"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6"/></svg>Eliminar equipo</button></div>
-      </form>
-    </dialog>
-
-    <section class="dashboard-panel rounded-3xl bg-[#f8f3ed] p-5 shadow-sm sm:p-6">
       <div class="mb-3 flex items-center justify-between gap-3"><div class="flex items-center gap-3"><span class="grid size-10 place-items-center rounded-xl bg-green-50 text-green-700"><svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></span><div><h2 class="font-display text-xl font-semibold text-[#873620]">Turnos en curso</h2><p class="text-xs text-stone-500">Trabajadores que aún no marcaron salida</p></div><span id="open-shift-count" class="rounded-full bg-green-50 px-2.5 py-1 text-xs font-bold text-green-800">—</span></div><a href="/admin/reportes" class="text-sm font-semibold text-[#873620] underline underline-offset-4">Ver reportes</a></div>
       <div class="overflow-x-auto"><table class="data-table"><thead><tr><th>Trabajador</th><th>Cargo</th><th>Entrada</th></tr></thead><tbody id="open-shifts"><tr><td colspan="3">Cargando…</td></tr></tbody></table></div>
     </section>
@@ -80,68 +57,6 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin");
     }).join("") : '<tr><td class="table-empty" colspan="4">Aún no hay registros de asistencia.</td></tr>';
   };
   await load();
-
-  const deviceMessage = document.getElementById("device-message")!;
-  const deviceList = document.getElementById("device-list")!;
-  const loadDevices = async () => {
-    const response = await fetch("/api/admin/devices", { cache: "no-store" });
-    const data = await response.json();
-    if (!response.ok) { deviceMessage.textContent = data.error ?? "No se pudieron cargar dispositivos."; return; }
-    deviceList.innerHTML = data.devices.map((d: any) => `<li class="device-row"><span class="device-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/></svg></span><span class="min-w-0 flex-1"><b class="block truncate text-stone-800">${esc(d.label)}</b><span class="mt-1 flex flex-wrap items-center gap-2 text-xs text-stone-500"><span class="device-status ${d.revoked_at ? "device-status-revoked" : "device-status-active"}">${d.revoked_at ? "Revocado" : "Autorizado"}</span>Agregado ${time(d.created_at)}</span></span><span class="device-actions">${d.revoked_at ? "" : `<button class="revoke rounded-lg border border-red-200 bg-white px-3 py-2 text-xs font-bold text-red-700 transition hover:bg-red-50" data-id="${esc(d.id)}">Revocar acceso</button>`}<button class="delete-device rounded-lg border border-stone-200 bg-white px-3 py-2 text-xs font-bold text-stone-600 transition hover:border-red-200 hover:bg-red-50 hover:text-red-700" data-id="${esc(d.id)}" data-label="${esc(d.label)}">Eliminar</button></span></li>`).join("") || '<li class="device-empty">Aún no hay dispositivos autorizados.</li>';
-  };
-  await loadDevices();
-  (document.getElementById("device-form") as HTMLFormElement).addEventListener("submit", async (event) => {
-    event.preventDefault();
-    const response = await fetch("/api/admin/devices", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ label: (document.getElementById("device-label") as HTMLInputElement).value }) });
-    const data = await response.json();
-    if (!response.ok) { deviceMessage.textContent = data.error ?? "No se pudo autorizar."; return; }
-    deviceMessage.textContent = `${data.device.label} autorizado en este equipo. Abriendo asistencia…`;
-    location.href = "/asistencia";
-  });
-  deviceList.addEventListener("click", async (event) => {
-    const target = event.target as HTMLElement;
-    const deleteButton = target.closest<HTMLButtonElement>(".delete-device");
-    if (deleteButton) {
-      const form = document.getElementById("delete-device-form") as HTMLFormElement;
-      form.dataset.id = deleteButton.dataset.id ?? "";
-      form.reset();
-      document.getElementById("delete-device-label")!.textContent = deleteButton.dataset.label ?? "este dispositivo";
-      document.getElementById("delete-device-message")!.textContent = "";
-      (document.getElementById("delete-device-modal") as HTMLDialogElement).showModal();
-      form.querySelector<HTMLTextAreaElement>('textarea[name="reason"]')?.focus();
-      return;
-    }
-    const revokeButton = target.closest<HTMLButtonElement>(".revoke");
-    if (!revokeButton || !confirm("¿Revocar este dispositivo? Dejará de registrar asistencia inmediatamente, pero seguirá en el historial.")) return;
-    const response = await fetch(`/api/admin/devices/${encodeURIComponent(revokeButton.dataset.id!)}`, { method: "DELETE" });
-    const data = await response.json();
-    deviceMessage.textContent = response.ok ? "Acceso revocado. El registro permanece en la lista." : data.error;
-    await loadDevices();
-  });
-  document.getElementById("cancel-delete-device")!.addEventListener("click", () => (document.getElementById("delete-device-modal") as HTMLDialogElement).close());
-  document.getElementById("delete-device-form")!.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    const form = event.currentTarget as HTMLFormElement;
-    const button = document.getElementById("confirm-delete-device") as HTMLButtonElement;
-    const modalMessage = document.getElementById("delete-device-message")!;
-    button.disabled = true;
-    modalMessage.textContent = "Eliminando dispositivo…";
-    try {
-      const response = await fetch(`/api/admin/devices/${encodeURIComponent(form.dataset.id ?? "")}`, {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ reason: new FormData(form).get("reason") }),
-      });
-      const data = await response.json();
-      if (!response.ok) { modalMessage.textContent = data.error ?? "No se pudo eliminar el dispositivo."; return; }
-      (document.getElementById("delete-device-modal") as HTMLDialogElement).close();
-      deviceMessage.textContent = `${data.device?.label ?? "Dispositivo"} eliminado. Sus marcaciones históricas se conservaron.`;
-      await loadDevices();
-    } catch {
-      modalMessage.textContent = "No se pudo conectar para eliminar el dispositivo.";
-    } finally {
-      button.disabled = false;
-    }
-  });
 </script>
 
 <style is:global>
@@ -160,22 +75,8 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin");
   .metric-unit { @apply text-lg font-semibold text-stone-500; }
   .metric-footnote { @apply mt-1 text-xs text-stone-400; }
   .dashboard-panel { border: 1px solid rgb(135 54 32 / .09); }
-  .form-input { @apply w-full rounded-xl border border-stone-300 bg-white px-4 py-3 text-sm outline-none focus:border-[#873620] focus:ring-2 focus:ring-[#873620]/20; }
   #dashboard .data-table { @apply w-full min-w-[34rem] border-collapse text-left text-sm; }
   #dashboard .data-table th { @apply border-b border-stone-300 px-3 py-3 text-xs font-bold uppercase tracking-wide text-stone-600; }
   #dashboard .data-table td { @apply border-b border-stone-200 px-3 py-3; }
   #dashboard .table-empty { padding: 1.75rem; text-align: center; color: #78716c; }
-  #dashboard .device-row { display: flex; align-items: center; gap: .75rem; padding: .8rem .25rem; }
-  #dashboard .device-icon { display: grid; width: 2.5rem; height: 2.5rem; flex: none; place-items: center; border-radius: .75rem; background: #f5f1ed; color: #873620; }
-  #dashboard .device-icon svg { width: 1.2rem; height: 1.2rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-  #dashboard .device-status { border-radius: 999px; padding: .15rem .5rem; font-weight: 700; }
-  #dashboard .device-status-active { background: #dcfce7; color: #166534; }
-  #dashboard .device-status-revoked { background: #f5f5f4; color: #57534e; }
-  #dashboard .device-empty { padding: 1rem .25rem; color: #78716c; font-size: .875rem; }
-  #dashboard .device-actions { display: flex; flex: none; align-items: center; gap: .5rem; }
-  .delete-device-modal { width: min(32rem, calc(100vw - 2rem)); max-width: none; }
-  .delete-device-modal[open] { position: fixed; inset: 0; margin: auto; max-height: calc(100dvh - 2rem); overflow-y: auto; }
-  .delete-device-modal::backdrop { background: rgb(28 25 23 / .52); backdrop-filter: blur(3px); }
-  .delete-device-modal button:disabled { cursor: wait; opacity: .6; }
-  @media (max-width: 639px) { #dashboard .device-row { align-items: flex-start; flex-wrap: wrap; } #dashboard .device-actions { width: 100%; margin-left: 3.25rem; } }
 </style>

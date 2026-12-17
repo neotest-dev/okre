@@ -15,16 +15,14 @@ export async function PATCH({ request, cookies, params }: { request: Request; co
   const body = await readJson(request);
   const dayOff = body?.day_off_weekdays === undefined ? undefined : parseWeekdays(body.day_off_weekdays);
   if (!body || !params.id || !validText(body.full_name, 120) || typeof body.role !== "string" || !ROLES.has(body.role)
-    || typeof body.active !== "boolean" || !/^\d{4}-\d{2}-\d{2}$/.test(String(body.hired_on))
-    || (body.pin !== undefined && body.pin !== "" && !/^\d{6}$/.test(String(body.pin))) || dayOff === null) {
-    return json({ error: "Revisa los datos del trabajador, el PIN y el día de descanso." }, 400);
+    || typeof body.active !== "boolean" || !/^\d{4}-\d{2}-\d{2}$/.test(String(body.hired_on)) || dayOff === null) {
+    return json({ error: "Revisa los datos del trabajador y el día de descanso." }, 400);
   }
   const { data, error } = await auth.db.rpc("admin_update_employee", {
     p_actor: auth.user.id, p_employee_id: params.id, p_full_name: String(body.full_name).trim(),
     p_role: body.role, p_active: body.active, p_hired_on: body.hired_on,
-    p_new_pin: body.pin ? body.pin : null,
   });
-  if (error) return json({ error: error.message.includes("pin_already_in_use") ? "Ese PIN ya está asignado." : "No se pudo actualizar el trabajador." }, 400);
+  if (error) return json({ error: "No se pudo actualizar el trabajador." }, 400);
   if (dayOff !== undefined) {
     const { error: dayOffError } = await auth.db.rpc("admin_set_employee_day_off", {
       p_actor: auth.user.id, p_employee_id: params.id, p_day_off_weekdays: dayOff,

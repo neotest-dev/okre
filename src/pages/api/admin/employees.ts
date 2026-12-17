@@ -24,14 +24,14 @@ export async function POST({ request, cookies }: { request: Request; cookies: im
   const body = await readJson(request);
   const dayOff = body?.day_off_weekdays === undefined ? [] : parseWeekdays(body.day_off_weekdays);
   if (!body || !validText(body.full_name, 120) || typeof body.role !== "string" || !ROLES.has(body.role)
-    || !/^\d{6}$/.test(String(body.pin)) || !/^\d{4}-\d{2}-\d{2}$/.test(String(body.hired_on)) || dayOff === null) {
-    return json({ error: "Revisa nombre, cargo, fecha, PIN de seis dígitos y día de descanso." }, 400);
+    || !/^\d{4}-\d{2}-\d{2}$/.test(String(body.hired_on)) || dayOff === null) {
+    return json({ error: "Revisa nombre, cargo, fecha y día de descanso." }, 400);
   }
   const { data, error } = await auth.db.rpc("admin_create_employee", {
     p_actor: auth.user.id, p_full_name: String(body.full_name).trim(), p_role: body.role,
-    p_hired_on: body.hired_on, p_pin: body.pin,
+    p_hired_on: body.hired_on,
   });
-  if (error) return json({ error: error.message.includes("pin_already_in_use") ? "Ese PIN ya está asignado." : "No se pudo crear el trabajador." }, 400);
+  if (error) return json({ error: "No se pudo crear el trabajador." }, 400);
   if (dayOff.length) {
     const { error: dayOffError } = await auth.db.rpc("admin_set_employee_day_off", {
       p_actor: auth.user.id, p_employee_id: data.id, p_day_off_weekdays: dayOff,

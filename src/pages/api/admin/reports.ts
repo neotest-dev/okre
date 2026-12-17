@@ -16,8 +16,6 @@ export async function GET({ request, cookies }: { request: Request; cookies: imp
     || (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) > 30 * 86_400_000) {
     return json({ error: "Selecciona un rango válido de hasta 31 días." }, 400);
   }
-  const { error: missedError } = await auth.db.rpc("mark_missed_attendance");
-  if (missedError) return json({ error: "No se pudieron actualizar turnos vencidos. Verifica la migración de marcaciones automáticas." }, 503);
   const start = limaMidnight(from);
   const end = new Date(limaMidnight(to).getTime() + 86_400_000);
   const employeeId = params.get("employee_id");

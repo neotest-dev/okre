@@ -7,7 +7,6 @@ const navItems = [
   { href: "/admin/cartas", label: "Cartas QR" },
   { href: "/admin/personal", label: "Personal" },
   { href: "/admin/reportes", label: "Reportes y pagos" },
-  { href: "/asistencia", label: "Puesto de asistencia" },
 ];
 ---
 
@@ -79,9 +78,8 @@ const navItems = [
   updateAdminClock();
   window.setInterval(updateAdminClock, 1000);
   document.getElementById("logout")?.addEventListener("click", async () => {
-    const response = await fetch("/api/admin/logout", { method: "POST" });
-    const data = await response.json().catch(() => ({}));
-    location.href = data.kioskAuthorized ? "/asistencia" : "/admin/login";
+    await fetch("/api/admin/logout", { method: "POST" });
+    location.href = "/admin/login";
   });
 </script>
 

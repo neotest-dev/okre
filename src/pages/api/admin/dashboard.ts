@@ -19,9 +19,6 @@ export async function GET({ cookies, request }: { cookies: import("astro").Astro
   const week = weekStartLima(now);
   const weekStart = limaMidnight(week);
 
-  const { error: missedError } = await auth.db.rpc("mark_missed_attendance");
-  if (missedError) return json({ error: "No se pudieron actualizar turnos vencidos. Verifica la migración SQL." }, 503);
-
   const [employees, open, todayShifts, weekShifts, recent] = await Promise.all([
     auth.db.from("employees").select("id", { count: "exact", head: true }).eq("active", true),
     auth.db.from("attendance").select(SHIFT_SELECT).is("clock_out", null).order("clock_in", { ascending: false }),

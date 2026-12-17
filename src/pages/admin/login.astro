@@ -45,8 +45,7 @@ Astro.response.headers.set("Cache-Control", "no-store");
     });
     const result = await response.json().catch(() => ({}));
     if (!response.ok) { error.textContent = result.error ?? "No se pudo iniciar sesión."; return; }
-    const next = new URLSearchParams(location.search).get("next");
-    location.href = next === "/asistencia" ? "/admin?autorizar=1" : "/admin";
+    location.href = "/admin";
   });
 </script>
 
