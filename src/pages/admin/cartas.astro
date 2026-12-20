@@ -11,44 +11,16 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fcartas");
 <AdminShell title="Cartas del QR" adminName={auth.admin.full_name}>
   <div class="cartas-management space-y-6">
     <section class="rounded-3xl border border-[#873620]/10 bg-[#f8f3ed] p-5 shadow-sm sm:p-7">
-      <div class="mb-5 flex items-start gap-3">
-        <span class="section-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>
-        <div><p class="text-xs font-bold uppercase tracking-[.18em] text-[#873620]/65">Nueva versión</p><h2 class="mt-1 font-display text-xl font-semibold text-[#873620]">Crear un borrador</h2><p class="mt-1 text-sm text-stone-600">Empieza desde el JSON actual o duplica una carta guardada. El QR no cambia hasta que la publiques.</p></div>
-      </div>
-      <form id="create-form" class="grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
-        <label class="field-label">Nombre de la carta<input id="new-title" class="field-input mt-1" maxlength="120" value="Carta de noche" required /></label>
-        <label class="field-label">Copiar contenido de<select id="source-menu" class="field-input mt-1"><option value="json">Carta actual (JSON)</option></select></label>
-        <button class="primary-button min-h-11 justify-center"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Crear borrador</span></button>
-      </form>
-    </section>
-
-    <section class="rounded-3xl border border-[#873620]/10 bg-[#f8f3ed] p-5 shadow-sm sm:p-7">
       <div class="flex flex-wrap items-start justify-between gap-4">
         <div class="flex max-w-2xl items-start gap-3">
           <span class="section-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 11h8M8 15h5"/></svg></span>
-          <div><p class="text-xs font-bold uppercase tracking-[.18em] text-[#873620]/65">Tus cartas guardadas</p><h2 class="mt-1 font-display text-2xl font-semibold text-[#873620]">Selecciona una carta</h2><p class="mt-2 text-sm leading-relaxed text-stone-600">Escoge un borrador para editarlo, duplicarlo o eliminarlo. La carta activa es la que aparece en el mismo QR.</p></div>
+          <div><p class="text-xs font-bold uppercase tracking-[.18em] text-[#873620]/65">Tus cartas guardadas</p><h2 class="mt-1 font-display text-2xl font-semibold text-[#873620]">Selecciona una carta</h2><p class="mt-2 text-sm leading-relaxed text-stone-600">Toca una carta para verla o editarla, o usa Duplicar para crear una nueva versión. La carta activa es la que aparece en el QR.</p></div>
         </div>
         <p id="active-label" class="inline-flex items-center gap-2 rounded-full bg-stone-200 px-3 py-2 text-xs font-bold text-stone-700"><span class="size-2 rounded-full bg-stone-400"></span>Cargando carta activa…</p>
       </div>
-      <div class="mt-5 max-w-xl rounded-2xl border border-stone-200 bg-white/70 p-4">
-        <label for="version-select" class="field-label">Abrir carta guardada</label>
-        <select id="version-select" class="field-input mt-1"><option value="">Cargando cartas…</option></select>
-      </div>
       <p id="menu-message" class="mt-4 min-h-5 text-sm font-semibold" role="status" aria-live="polite"></p>
-      <div id="menu-list" class="mt-2 grid gap-4 sm:grid-cols-2 xl:grid-cols-2"><p class="text-sm text-stone-500">Cargando cartas…</p></div>
+      <div id="menu-list" class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3"><p class="text-sm text-stone-500">Cargando cartas…</p></div>
     </section>
-
-    <template>
-      <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div><p class="text-xs font-bold uppercase tracking-[.18em] text-[#873620]/65">Nueva versión</p><h2 class="mt-1 font-display text-xl font-semibold text-[#873620]">Crear un borrador</h2>
-          <p class="mt-1 text-sm text-stone-600">Empieza desde el JSON actual o duplica una carta guardada. No cambiará el QR hasta publicarla.</p></div>
-        <form id="create-form" class="grid w-full gap-3 sm:grid-cols-[1fr_1fr_auto] lg:max-w-4xl">
-          <label class="field-label">Nombre de la carta<input id="new-title" class="field-input mt-1" maxlength="120" value="Carta de noche" required /></label>
-          <label class="field-label">Copiar contenido de<select id="source-menu" class="field-input mt-1"><option value="json">Carta actual (JSON)</option></select></label>
-          <button class="primary-button self-end">Crear borrador</button>
-        </form>
-      </div>
-    </template>
 
     <section id="editor-section" class="hidden space-y-4">
       <div class="flex flex-col gap-4 rounded-3xl border border-[#873620]/10 bg-[#f8f3ed] p-5 shadow-sm lg:flex-row lg:items-center lg:justify-between">
@@ -97,8 +69,6 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fcartas");
 </AdminShell>
 
 <script>
-  import { formatLimaDateTime } from "../../lib/date-time";
-
   type EditableItem = { nombre: string; descripcion?: string; precio?: number; variantes?: { etiqueta: string; precio: number }[] };
   type EditableCategory = { titulo: string; pagina: number; oculta?: boolean; subtitulo?: string; entradas?: string[]; columnas?: string[]; platos: EditableItem[] };
   type MenuVersion = { id: string; title: string; menu_data: EditableCategory[]; is_active: boolean; created_at: string; updated_at: string };
@@ -106,8 +76,6 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fcartas");
   const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
   const editorSection = document.getElementById("editor-section")!;
   const cardsEl = document.getElementById("menu-list")!;
-  const sourceEl = document.getElementById("source-menu") as HTMLSelectElement;
-  const versionSelect = document.getElementById("version-select") as HTMLSelectElement;
   const categorySelect = document.getElementById("category-select") as HTMLSelectElement;
   const menuSearch = document.getElementById("menu-search") as HTMLInputElement;
   const menuSearchScope = document.getElementById("menu-search-scope") as HTMLSelectElement;
@@ -168,15 +136,13 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fcartas");
     activeBadge.innerHTML = active
       ? `<span class="size-2 rounded-full bg-green-600"></span>En el QR: ${esc(active.title)}`
       : '<span class="size-2 rounded-full bg-amber-500"></span>En el QR: respaldo JSON';
-    versionSelect.innerHTML = '<option value="">Elige una carta guardada…</option>' + orderedVersions.map((v) => `<option value="${esc(v.id)}" ${v.id === selected?.id ? "selected" : ""}>${esc(v.title)}${v.is_active ? " · ACTIVA EN QR" : " · Borrador"}</option>`).join("");
     cardsEl.innerHTML = orderedVersions.map((v) => {
       const isSelected = editorOpen && v.id === selected?.id;
       return `<article class="version-card ${v.is_active ? "version-card-active" : ""} ${isSelected ? "version-card-selected" : ""}" ${isSelected ? 'aria-current="true"' : ""}>
-       <div class="flex items-start gap-3"><span class="version-icon ${v.is_active ? "version-icon-active" : ""}">${icon(v.is_active ? "check" : "copy")}</span><div class="min-w-0 flex-1"><div class="flex flex-wrap items-center gap-2"><h3 class="min-w-0 flex-1 truncate font-display text-base font-semibold text-stone-900">${esc(v.title)}</h3>${isSelected ? `<span class="status-pill status-selected">${v.is_active ? "Viendo carta" : "Editando"}</span>` : ""}<span class="status-pill ${v.is_active ? "status-active" : "status-draft"}">${v.is_active ? "Activa en QR" : "Borrador"}</span></div><p class="mt-1 text-xs text-stone-500">${v.menu_data.length} categorías · actualizada ${formatLimaDateTime(v.updated_at)}</p></div></div>
-      <div class="card-actions mt-4"><button type="button" class="card-action card-action-main" data-action="edit" data-id="${esc(v.id)}">${icon(v.is_active ? "eye" : "edit")}<span>${v.is_active ? "Ver carta" : "Editar"}</span></button><button type="button" class="card-action" data-action="duplicate" data-id="${esc(v.id)}">${icon("copy")}<span>Duplicar</span></button>${v.is_active ? `<span class="card-current">${icon("check")}<span>En el QR</span></span>` : `<button type="button" class="card-action card-action-danger" data-action="delete" data-id="${esc(v.id)}">${icon("trash")}<span>Eliminar</span></button>`}</div>
+       <div class="flex min-w-0 items-center gap-2.5"><span class="version-icon ${v.is_active ? "version-icon-active" : ""}">${icon(v.is_active ? "check" : "copy", 16)}</span><div class="min-w-0 flex-1"><div class="flex items-center gap-1.5"><h3 class="min-w-0 flex-1 truncate font-display text-sm font-semibold text-stone-900">${esc(v.title)}</h3><span class="status-pill ${v.is_active ? "status-active" : "status-draft"}">${v.is_active ? "Activa" : "Borrador"}</span></div><p class="mt-0.5 text-[11px] text-stone-500">${v.menu_data.length} categorías</p></div></div>
+      <div class="card-actions mt-2.5"><button type="button" class="card-action card-action-main" data-action="edit" data-id="${esc(v.id)}">${icon(v.is_active ? "eye" : "edit", 14)}<span>${v.is_active ? "Ver" : "Editar"}</span></button><button type="button" class="card-action" data-action="duplicate" data-id="${esc(v.id)}">${icon("copy", 14)}<span>Duplicar</span></button>${v.is_active ? "" : `<button type="button" class="card-action card-action-danger card-action-icon" data-action="delete" data-id="${esc(v.id)}" aria-label="Eliminar ${esc(v.title)}" title="Eliminar">${icon("trash", 14)}</button>`}</div>
     </article>`;
-    }).join("") || '<p class="empty-state">Aún no hay cartas guardadas. El QR sigue mostrando el JSON actual.</p>';
-    sourceEl.innerHTML = '<option value="json">JSON actual (sin alterar)</option>' + versions.map((v) => `<option value="${esc(v.id)}">${esc(v.title)}${v.is_active ? " · activa" : ""}</option>`).join("");
+    }).join("") || '<p class="empty-state">Aún no hay cartas guardadas para duplicar. El QR sigue mostrando el JSON actual.</p>';
   }
 
   function loadSelected(version: MenuVersion | null) {
@@ -428,10 +394,6 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fcartas");
   }
 
   await loadVersions();
-  versionSelect.addEventListener("change", async () => {
-    if (dirty && !await askForConfirmation({ eyebrow: "Cambios sin guardar", title: "¿Descartar los cambios?", description: "Los cambios que no guardaste se perderán si abres otra carta.", acceptLabel: "Descartar cambios", danger: true, icon: "trash" })) { versionSelect.value = selected?.id ?? ""; return; }
-    loadSelected(versions.find((v) => v.id === versionSelect.value) ?? null);
-  });
 
   cardsEl.addEventListener("click", async (event) => {
     const button = (event.target as HTMLElement).closest<HTMLButtonElement>("button[data-action]");
@@ -454,28 +416,6 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fcartas");
     }
     loadSelected(item);
     editorSection.scrollIntoView({ behavior: "smooth", block: "start" });
-  });
-
-  document.getElementById("create-form")!.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    const title = (document.getElementById("new-title") as HTMLInputElement).value.trim();
-    const source = sourceEl.value;
-    const form = event.currentTarget as HTMLFormElement;
-    const button = form.querySelector<HTMLButtonElement>('button[type="submit"], button:not([type])') ?? undefined;
-    const restoreButton = setButtonBusy(button, "Creando borrador…");
-    try {
-      const response = await fetch("/api/admin/menus", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title, ...(source === "json" ? { source: "json" } : { source_id: source }) }) });
-      const data = await response.json();
-      if (!response.ok) { announce(message, data.error ?? "No se pudo crear el borrador.", false); return; }
-      (document.getElementById("new-title") as HTMLInputElement).value = `${data.menu.title} · copia`;
-      await loadVersions(data.menu.id);
-      editorSection.scrollIntoView({ behavior: "smooth", block: "start" });
-      showSuccessModal("Borrador creado", `Se creó “${data.menu.title}”. La carta activa del QR no cambió.`, "Creación completada");
-    } catch {
-      announce(message, "No se pudo conectar para crear el borrador. Inténtalo de nuevo.", false);
-    } finally {
-      restoreButton();
-    }
   });
 
   (document.getElementById("selected-title-input") as HTMLInputElement).addEventListener("input", () => {
@@ -659,13 +599,12 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fcartas");
   @reference "../../styles/global.css";
   .cartas-management .field-label { @apply block text-sm font-semibold text-stone-700; }
   .cartas-management .field-input { @apply mt-1 w-full min-w-0 rounded-xl border border-stone-300 bg-white px-3 py-2.5 text-sm outline-none transition focus:border-[#873620] focus:ring-2 focus:ring-[#873620]/20 disabled:bg-stone-100; }
-  .cartas-management .version-card { @apply flex min-h-40 flex-col justify-between rounded-2xl border border-stone-200 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md; }
+  .cartas-management .version-card { @apply flex min-h-0 flex-col justify-between rounded-xl border border-stone-200 bg-white p-3 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md; }
   .cartas-management .version-card-active { @apply border-green-700/30 ring-1 ring-green-700/15; }
   .cartas-management .version-card-selected { @apply border-[#873620]/55 ring-2 ring-[#873620]/20 shadow-md; }
-  .cartas-management .status-pill { @apply inline-flex items-center gap-1.5 rounded-full bg-stone-200 px-3 py-1.5 text-[11px] font-bold uppercase tracking-wide text-stone-700; }
+  .cartas-management .status-pill { @apply inline-flex items-center gap-1.5 rounded-full bg-stone-200 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-stone-700; }
   .cartas-management .status-active { @apply bg-green-100 text-green-800; }
   .cartas-management .status-draft { @apply bg-amber-100 text-amber-900; }
-  .cartas-management .status-selected { @apply bg-[#873620]/10 text-[#873620]; }
   .cartas-management .primary-button { @apply rounded-xl bg-[#873620] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#6f2b19] disabled:cursor-not-allowed disabled:opacity-45; }
   .cartas-management .secondary-button { @apply rounded-xl border border-[#873620]/25 bg-white px-3.5 py-2.5 text-sm font-bold text-[#873620] transition hover:bg-[#873620]/5 disabled:cursor-not-allowed disabled:opacity-45; }
   .cartas-management .danger-button { @apply rounded-xl border border-red-200 bg-white px-3.5 py-2.5 text-sm font-bold text-red-700 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-45; }
@@ -673,15 +612,15 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fcartas");
   .cartas-management .lucide-icon, .cartas-management .primary-button svg, .cartas-management .secondary-button svg, .cartas-management .danger-button svg { width: 1rem; height: 1rem; flex: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; fill: none; }
   .cartas-management .section-icon { @apply grid size-10 shrink-0 place-items-center rounded-xl bg-[#873620]/10 text-[#873620]; }
   .cartas-management .section-icon svg { width: 1.25rem; height: 1.25rem; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; fill: none; }
-  .cartas-management .version-icon { @apply grid size-10 shrink-0 place-items-center rounded-xl bg-stone-100 text-stone-600; }
+  .cartas-management .version-icon { @apply grid size-8 shrink-0 place-items-center rounded-lg bg-stone-100 text-stone-600; }
   .cartas-management .version-icon-active { @apply bg-green-100 text-green-700; }
-  .cartas-management .card-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
-  .cartas-management .card-action { @apply inline-flex min-h-10 min-w-0 items-center justify-center gap-1.5 rounded-xl border border-stone-200 bg-white px-2 py-2 text-xs font-semibold text-stone-700 transition hover:border-[#873620]/30 hover:bg-[#873620]/5; }
+  .cartas-management .card-actions { display: flex; gap: .4rem; }
+  .cartas-management .card-action { @apply inline-flex min-h-9 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg border border-stone-200 bg-white px-2 py-1.5 text-[11px] font-semibold text-stone-700 transition hover:border-[#873620]/30 hover:bg-[#873620]/5; }
   .cartas-management .card-action-main { @apply border-[#873620]/20 bg-[#873620]/5 text-[#873620] transition-transform duration-150 active:scale-[.97] motion-reduce:transition-none; }
   .cartas-management .card-action-danger { @apply border-red-100 text-red-700 hover:border-red-200 hover:bg-red-50; }
+  .cartas-management .card-action-icon { flex: none; width: 2.25rem; padding-left: 0; padding-right: 0; }
   .cartas-management .card-action .lucide-icon { width: 1rem; height: 1rem; }
   .cartas-management .card-action span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .cartas-management .card-current { @apply inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-green-50 px-2 text-xs font-semibold text-green-800; }
   .cartas-management .category-editor-card, .cartas-management .product-editor-card { @apply w-full min-w-0 rounded-2xl border border-stone-200 bg-white p-3 sm:p-4; }
   .cartas-management .category-editor-card { container-type: inline-size; }
   .cartas-management .category-fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; min-width: 0; }

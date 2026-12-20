@@ -18,7 +18,7 @@ Este documento resume la arquitectura y los flujos principales para que una IA o
 | `src/data/menu.json` | Carta de respaldo en JSON y fuente inicial para crear borradores en Supabase. |
 | `src/data/menu.ts` | Tipos y normalización del JSON de carta para la interfaz pública. |
 | `src/lib/menu-validation.ts` | Validación de la estructura de carta recibida por las operaciones de administración. |
-| `src/pages/admin/cartas.astro` | Interfaz para importar, duplicar, editar, guardar, publicar y eliminar borradores de cartas. |
+| `src/pages/admin/cartas.astro` | Interfaz compacta para duplicar, ver/editar, guardar, publicar y eliminar cartas guardadas; sin formulario de creación ni selector de cartas. |
 | `src/pages/api/admin/menus.ts` y `src/pages/api/admin/menus/[id].ts` | Endpoints para listar, crear, guardar, publicar y eliminar cartas. |
 | `src/lib/supabase.ts` | Creación de clientes Supabase de Auth y de base de datos en servidor. |
 | `src/lib/admin.ts` | Autorización administrativa y utilidades HTTP compartidas. |
@@ -37,7 +37,7 @@ La carta pública omite categorías ocultas (`oculta: true`) y categorías sin p
 ### Flujo administrativo
 
 1. Un administrador activo inicia sesión en `/admin/login` con Supabase Auth. También debe tener fila activa en `admin_users`.
-2. En `/admin/cartas`, puede crear un borrador copiando el JSON local o una versión ya guardada.
+2. En `/admin/cartas`, las cartas guardadas se muestran como tarjetas compactas: las activas ofrecen **Ver** y **Duplicar**; los borradores **Editar**, **Duplicar** y eliminar. La interfaz no tiene formulario de creación ni selector de cartas: los borradores nuevos se crean duplicando una carta guardada (la API de creación sigue disponible para ese flujo).
 3. Se edita el borrador en memoria mediante el editor visual; permite modificar nombre de carta, categorías, orden, página, visibilidad, entradas, columnas, productos, descripciones, precios y variantes. Se pueden crear páginas vacías (como una categoría inicial), mover productos varias posiciones y buscar productos por categoría o en toda la carta con salto a editor/vista previa.
 4. **Guardar cambios** persiste el borrador en Supabase pero no cambia la carta pública.
 5. **Publicar en el QR** activa la versión elegida. La función SQL desactiva la anterior; un índice único parcial permite una sola versión activa.
@@ -128,6 +128,7 @@ Las migraciones se ejecutan **manualmente** en Supabase SQL Editor y en orden:
 13. `202612140010_remove_permission_classification.sql`: elimina la clasificación «permiso» (convierte datos existentes a falta) y deja solo `day_off` (día libre) y `absence` (falta) con nota opcional.
 14. `202612140011_schedule_and_attendance_start.sql`: agrega `day_off_weekdays` por empleado (RPC `admin_set_employee_day_off`), la tabla de una fila `attendance_settings` con `tracking_start` (RPC `admin_set_attendance_tracking_start`) y sus auditorías.
 15. `202612140012_manual_shifts_remove_kiosk.sql`: elimina dispositivos, PIN y funciones del kiosco; agrega `admin_manual` y el RPC `admin_create_attendance` para registrar turnos manualmente; recrea `admin_create_employee`/`admin_update_employee` sin PIN.
+16. `202612140013_shift_window_and_fault_days.sql`: fija la ventana de turnos de 07:00 a 01:00 del día siguiente para crear y corregir, permite múltiples turnos por día, convierte `day_off` histórico a `absence` y simplifica `attendance_day_status` a faltas con nota opcional.
 
 La aplicación y el build no ejecutan migraciones. El estado anotado en `supabase/README.md` indica que no se habían aplicado; confirmar el entorno real de Supabase antes de asumirlo o repetir una operación. El primer administrador también se crea manualmente en Auth y luego se registra en `admin_users` con `supabase/bootstrap-admin.example.sql` ya completado con los datos reales.
 
@@ -135,32 +136,34 @@ Astro se despliega en Vercel. Configurar allí las tres variables, manteniendo l
 
 ## Asistencia: reglas, restricciones y flujo
 
-Esta sección documenta el comportamiento real de asistencia para que otra IA pueda modificarlo sin romper las reglas. Las reglas viven en SQL (`supabase/migrations/202612140005..012`), en `src/pages/api/admin/shifts.ts` y en la UI de `src/pages/admin/reportes.astro`; cualquier cambio debe reflejarse en los tres y en esta sección.
+Esta sección documenta el comportamiento real de asistencia para que otra IA pueda modificarlo sin romper las reglas. Las utilidades de ventana/fecha operativa viven en `src/lib/attendance.ts`; las reglas SQL en `supabase/migrations/202612140005..014`, los endpoints en `src/pages/api/admin/` y la UI en `src/pages/admin/reportes.astro`. Cualquier cambio debe reflejarse en todos y en esta sección.
 
-### Registro manual de turnos (reemplazo del cuaderno)
+### Cuaderno semanal y registro manual de turnos
 
 - No existe kiosco, dispositivo autorizado ni PIN. La migración 012 eliminó `authorized_devices`, `employee_pin_credentials`, `device_pin_attempts`, las columnas `device_id` y las funciones del kiosco; `/asistencia` y `/api/attendance` ya no existen.
-- El administrador registra cada turno desde Reportes → «Detalle de turnos» → «Registrar turno manualmente»: elige trabajador, fecha, hora de entrada, hora de salida y nota opcional (≤1000 caracteres). Usa `POST /api/admin/shifts` y el RPC `admin_create_attendance`.
-- Si la hora de salida es menor que la de entrada, la salida se registra al día siguiente (turnos que cruzan medianoche). Entrada y salida iguales se rechazan. Tampoco se permiten fechas anteriores a `hired_on` (`shift_before_hire`).
-- Los turnos manuales se guardan con `source = 'admin_manual'` (valor por defecto). Los turnos históricos del kiosco conservan `kiosk`, `automatic_missed` y `admin_correction`; la interfaz los identifica como históricos.
-- Ya no hay ventanas horarias ni cierre automático: se registra la hora real del cuaderno y no se ejecuta `mark_missed_attendance`. Los turnos abiertos históricos pueden corregirse con la hora real de salida o borrarse con motivo desde Reportes.
-- Corregir un turno (`admin_correct_attendance`) cambia su origen a `admin_correction`; borrarlo (`admin_delete_attendance`) guarda motivo y respaldo en auditoría. Crear, corregir y borrar escriben auditoría (`attendance.created`, `attendance.corrected`, `attendance.deleted`).
+- Reportes muestra primero los **Filtros del reporte** y luego el **Cuaderno semanal** de domingo a sábado, con navegación anterior/actual/siguiente, checkbox para incluir inactivos y celdas por trabajador y día. Al abrir la página no se consultan reportes, cuaderno ni personal: los datos se cargan al pulsar «Aplicar filtros», y el selector de trabajador carga su lista al enfocarse. Mientras no se apliquen filtros, las exportaciones y la navegación del cuaderno permanecen deshabilitadas. Al pulsar una celda se abre un diálogo con los turnos de ese día y el formulario para agregar o editar. Al aplicar filtros, el cuaderno se ajusta al trabajador/cargo y, si cambiaron las fechas, al periodo seleccionado (hasta 7 días se muestran exactos; rangos mayores usan la semana del inicio). Los turnos de un mismo día se listan siempre por hora de entrada ascendente. La tabla del cuaderno se ajusta al ancho disponible sin scroll horizontal.
+- Se permiten **varios turnos el mismo día** por trabajador. El administrador elige trabajador, fecha, hora de entrada, hora de salida opcional y nota opcional (≤1000 caracteres). La entrada es obligatoria; si el turno está en curso, la salida puede dejarse vacía y registrarse después desde el botón «Registrar salida» del diálogo. Solo se permite un turno abierto por trabajador (`attendance_one_open_shift_per_employee`); mientras está abierto, sus horas se calculan hasta ahora con tope en el cierre de la ventana operativa. Crear usa `POST /api/admin/shifts` (`admin_create_attendance`, migración 014); corregir o completar la salida usa `POST /api/admin/reports` (`admin_correct_attendance`, con motivo y auditoría; al completar un turno abierto sin cambiar la entrada el motivo es opcional y se registra «Salida de turno en curso»). Borrar usa `DELETE /api/admin/reports` (`admin_delete_attendance`, con motivo y auditoría).
+- Ventana operativa de cada turno: desde **07:00 del día del turno hasta 01:00 del día siguiente** (Lima). Las horas antes de las 07:00 se interpretan como del día siguiente (`00:00–01:00`); si se indica salida, debe ser posterior a la entrada y no puede superar la 01:00 siguiente. Entrada `01:00` o posterior no deja salida válida y se rechaza. La lógica se centraliza en `resolveShiftWindow` (`src/lib/attendance.ts`) y en SQL.
+- Fecha operativa `shiftWorkDate`: un `clock_in` local entre `00:00` y `00:59` pertenece al día anterior. Reportes, cuaderno y exportaciones usan `shift.work_date` y la duración completa del turno (`hoursBetween`); el dashboard de `/admin` calcula horas por solapamiento (`overlapHours`) con hoy y la semana.
+- Los turnos manuales se guardan con `source = 'admin_manual'` (valor por defecto). Los turnos históricos del kiosco conservan `kiosk`, `automatic_missed` y `admin_correction`; `automatic_missed` mantiene el estado visual «Sin marcación» con `missed_deadline`. No se ejecuta `mark_missed_attendance` para nuevos turnos.
+- Tampoco se permiten fechas anteriores a `hired_on` (`shift_before_hire`). Crear, corregir y borrar escriben auditoría (`attendance.created`, `attendance.corrected`, `attendance.deleted`).
 - `attendance.source` admite `kiosk`, `admin_correction`, `automatic_missed` y `admin_manual`.
 
-### Días sin marcación (clasificación manual)
+### Días sin registros · Faltas
 
-- No existe calendario ni asignación de turnos por empleado, así que el sistema **no infiere ausencias**. Los días sin ninguna marcación los clasifica el administrador en `attendance_day_status`: `day_off` (día libre) o `absence` (falta), con nota opcional (≤1000 caracteres) para explicar el motivo (p. ej. enfermedad). No existe «permiso»: toda inasistencia justificada se registra como falta con nota, y ninguno de esos días se paga.
-- La clasificación es única por empleado y fecha. Si ese día ya tiene marcaciones superpuestas, el RPC `admin_set_attendance_day_status` la rechaza (`attendance_exists_for_day`). Borrar una clasificación queda auditado como `attendance.day_status_cleared`.
-- La tabla tiene RLS y solo se accede con `service_role`.
-- «Días sin registros» solo considera fechas desde `max(report.from, hired_on, attendance_settings.tracking_start)`; el corte global `tracking_start` (fecha o vacío para usar solo `hired_on`) se configura en Reportes vía `PATCH /api/admin/attendance-settings`. Los días cuyo día de semana de Lima (0 = domingo … 6 = sábado) está en `employees.day_off_weekdays` no se listan. `day_off_weekdays` se edita en Personal (RPC `admin_set_employee_day_off`).
+- Todo día transcurrido sin ningún turno se muestra directamente como **Falta**, sin selector de clasificación y sin filtro «Solo con pendientes». Solo admite una **nota opcional** (≤1000 caracteres) por empleado y fecha. No existe «permiso» ni «día libre» en `attendance_day_status`: la migración 013 convirtió `day_off` histórico a `absence` y restringe `status` a `absence`.
+- Los días de descanso semanal se configuran en Personal (`employees.day_off_weekdays`, 0 = domingo … 6 = sábado en Lima) y no se listan como faltas. Tampoco se listan fechas anteriores a `max(report.from, hired_on, attendance_settings.tracking_start)`. El corte global `tracking_start` se configura en Reportes vía `PATCH /api/admin/attendance-settings`; si está vacío se usa `hired_on`.
+- La falta se guarda con `POST /api/admin/attendance-days`, que envía `{employee_id, work_date, note}` y fija `p_status = 'absence'` en `admin_set_attendance_day_status`. Si ya existe un turno con esa fecha operativa, responde `attendance_exists_for_day`; la comprobación SQL usa la misma regla de fecha operativa (entradas `00:xx` pertenecen al día anterior).
+- La tabla tiene RLS y solo se accede con `service_role`. `day_off_weekdays` se edita en Personal (RPC `admin_set_employee_day_off`).
 
 ### Panel administrativo, reportes y pagos
 
-- El área admin ofrece resumen de turnos, personal con dashboard/filtro y eliminación auditada limitada a trabajadores sin historial, reportes diario/semanal/mensual, filtros por persona/cargo/estado/origen, registro manual de turnos, corrección y borrado con motivo/auditoría, y exportaciones.
-- «Días sin registros» se agrupa por trabajador (con contador de días y pendientes) y el detalle se expande por persona como una tabla compacta (fecha, día, clasificación, nota); clasificación disponible: día libre o falta, con nota opcional (sin «permiso»); incluye clasificación en bloque de los días pendientes y un filtro «Solo con pendientes» activado por defecto, para evitar listar cientos de filas al filtrar a todos. Respeta el corte global `tracking_start` (formulario en Reportes) y omite los días de descanso semanal (`day_off_weekdays`, configurados en Personal).
-- Reportes: las pestañas de periodo solo rellenan fechas; la consulta se ejecuta al pulsar «Aplicar filtros» y el rango se limita a **31 días**. La semana empieza el **domingo** y termina el sábado (helpers `weekStartLima`, `limaDate`, `limaMidnight` en `src/lib/admin.ts`).
+- El área admin ofrece resumen de turnos, personal con resumen compacto de totales, búsqueda/filtro y directorio editable de tarjetas plegables (con eliminación auditada limitada a trabajadores sin historial), reportes diario/semanal/mensual, filtros por trabajador/cargo, cuaderno semanal, registro/corrección/borrado de turnos con motivo/auditoría y exportaciones.
+- El resumen de `/admin` es compacto: solo muestra personal activo, el nombre de la carta activa publicada en el QR, horas trabajadas hoy y horas de la semana (domingo a hoy), calculadas solo con turnos de trabajadores activos; no lista turnos en curso ni últimos registros.
+- «Días sin registros · Faltas» agrupa por trabajador (con contador de faltas y notas), se expande por persona como tabla compacta (fecha, día, estado Falta, nota y guardado por fila), muestra todas las faltas por defecto y respeta `tracking_start`, `hired_on` y `day_off_weekdays`.
+- Reportes: las pestañas de periodo solo rellenan fechas; la consulta se ejecuta únicamente al pulsar «Aplicar filtros» (sin llamadas iniciales a reportes, cuaderno ni personal) y el rango se limita a **31 días**. Filtros del reporte: desde, hasta, trabajador y cargo. La semana empieza el **domingo** y termina el sábado (helpers `weekStartLima`, `limaDate`, `limaMidnight` en `src/lib/admin.ts`).
 - Pagos: se registra la cantidad de turnos pagados (`paid_shifts`) y pendientes por empleado/periodo; admite pagos parciales. No calcula montos salariales sin tarifas configuradas.
-- Exportación XLSX con hojas Resumen/Detalle/Pagos/Sin marcación y versión PDF con las mismas secciones.
+- Exportación XLSX con hojas Resumen/Turnos registrados/Pagos/Faltas y versión PDF con las mismas secciones. Las faltas usan `{employee, date, note}` (sin clasificación) y los turnos usan `work_date` y horas completas.
 - Las horas se muestran en hora de Lima con reloj de 24 h más indicador a. m./p. m. (p. ej. `14:54:05 PM`), usando `formatLimaClock`/`formatLimaDateTime` en `src/lib/date-time.ts`.
 - Las tablas tienen RLS y las operaciones privilegiadas se encapsulan en funciones SQL autorizadas para `service_role`.
 
@@ -184,6 +187,6 @@ Nota técnica: `astro.config.mjs` registra el middleware de desarrollo `__guarda
 - Antes de tocar cartas, identificar si el cambio afecta al JSON de respaldo, a `menu_versions` o a ambos. Son fuentes separadas: editar el JSON no cambia una versión ya guardada/publicada en Supabase.
 - Mantener consistentes el esquema JSON en español, `isValidMenuData`, la normalización y el editor.
 - No exponer claves Supabase ni datos sensibles en el cliente.
-- Si cambian las reglas de los turnos manuales, actualizar en conjunto `admin_create_attendance` en SQL, `src/pages/api/admin/shifts.ts`, el formulario de Reportes y esta sección.
+- Si cambian las reglas de los turnos manuales, actualizar en conjunto `src/lib/attendance.ts`, las funciones SQL (`admin_create_attendance`, `admin_correct_attendance`, `admin_set_attendance_day_status`), los endpoints de `src/pages/api/admin/`, el cuaderno y formularios de Reportes, y esta sección.
 - No ejecutar migraciones en producción sin revisar el SQL y confirmar el entorno/estado actual.
 - Mantener sincronizado este documento con `supabase/README.md` y el comportamiento real del código cuando cambie la arquitectura.

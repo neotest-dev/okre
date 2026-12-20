@@ -8,75 +8,71 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin");
 ---
 
 <AdminShell title="Resumen" adminName={auth.admin.full_name}>
-  <div id="dashboard" class="space-y-7" aria-live="polite">
-    <div class="dashboard-date-strip"><span class="dashboard-date-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span><div><p id="dashboard-message" class="font-semibold text-stone-800">Cargando datos de asistencia…</p><p class="mt-0.5 text-xs text-stone-500">Resumen de asistencia en hora de Lima</p></div></div>
-    <section class="dashboard-metrics grid gap-3 sm:grid-cols-2 xl:grid-cols-5" aria-label="Métricas de hoy">
-      <article class="metric-card"><div class="metric-card-top"><span class="metric-icon bg-[#873620]/[.07] text-[#873620]"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM20 8v6m3-3h-6"/></svg></span><span class="metric-caption">Equipo</span></div><p class="metric-label">Personal activo</p><p class="metric-value" id="active-count">—</p><p class="metric-footnote">Trabajadores habilitados</p></article>
-      <article class="metric-card"><div class="metric-card-top"><span class="metric-icon bg-green-50 text-green-700"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></span><span class="metric-caption">En vivo</span></div><p class="metric-label">En turno ahora</p><p class="metric-value" id="present-count">—</p><p class="metric-footnote">Marcaciones sin salida</p></article>
-      <article class="metric-card"><div class="metric-card-top"><span class="metric-icon bg-blue-50 text-blue-700"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/><path d="M21 12a9 9 0 1 1-5.3-8.2"/></svg></span><span class="metric-caption">Hoy</span></div><p class="metric-label">Turnos finalizados</p><p class="metric-value" id="closed-count">—</p><p class="metric-footnote">Salidas registradas hoy</p></article>
-      <article class="metric-card"><div class="metric-card-top"><span class="metric-icon bg-amber-50 text-amber-700"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></span><span class="metric-caption">Hoy</span></div><p class="metric-label">Horas trabajadas</p><p class="metric-value"><span id="today-hours">—</span><span class="metric-unit">h</span></p><p class="metric-footnote">Incluye turnos abiertos</p></article>
-      <article class="metric-card"><div class="metric-card-top"><span class="metric-icon bg-violet-50 text-violet-700"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M8 14h2m4 0h2m-8 3h2"/></svg></span><span class="metric-caption">Domingo–sábado</span></div><p class="metric-label">Horas esta semana</p><p class="metric-value"><span id="week-hours">—</span><span class="metric-unit">h</span></p><p class="metric-footnote">Acumuladas hasta ahora</p></article>
-    </section>
-
-    <section class="dashboard-panel rounded-3xl bg-[#f8f3ed] p-5 shadow-sm sm:p-6">
-      <div class="mb-3 flex items-center justify-between gap-3"><div class="flex items-center gap-3"><span class="grid size-10 place-items-center rounded-xl bg-green-50 text-green-700"><svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></span><div><h2 class="font-display text-xl font-semibold text-[#873620]">Turnos en curso</h2><p class="text-xs text-stone-500">Trabajadores que aún no marcaron salida</p></div><span id="open-shift-count" class="rounded-full bg-green-50 px-2.5 py-1 text-xs font-bold text-green-800">—</span></div><a href="/admin/reportes" class="text-sm font-semibold text-[#873620] underline underline-offset-4">Ver reportes</a></div>
-      <div class="overflow-x-auto"><table class="data-table"><thead><tr><th>Trabajador</th><th>Cargo</th><th>Entrada</th></tr></thead><tbody id="open-shifts"><tr><td colspan="3">Cargando…</td></tr></tbody></table></div>
-    </section>
-
-    <section class="dashboard-panel rounded-3xl bg-[#f8f3ed] p-5 shadow-sm sm:p-6">
-      <div class="mb-3 flex items-center gap-3"><span class="grid size-10 place-items-center rounded-xl bg-[#873620]/[.07] text-[#873620]"><svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="10"/></svg></span><div><h2 class="font-display text-xl font-semibold text-[#873620]">Últimos registros</h2><p class="text-xs text-stone-500">Actividad reciente del equipo</p></div></div>
-      <div class="overflow-x-auto"><table class="data-table"><thead><tr><th>Trabajador</th><th>Entrada</th><th>Salida</th><th>Estado</th></tr></thead><tbody id="recent-shifts"><tr><td colspan="4">Cargando…</td></tr></tbody></table></div>
+  <div id="dashboard" class="space-y-4" aria-live="polite">
+    <div class="dashboard-date-strip"><span class="dashboard-date-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span><div><p id="dashboard-message" class="font-semibold text-stone-800">Cargando resumen…</p><p class="mt-0.5 text-xs text-stone-500">Solo trabajadores activos · hora de Lima</p></div></div>
+    <section class="dashboard-metrics grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Resumen de hoy">
+      <article class="metric-card">
+        <div class="metric-card-top"><span class="metric-icon bg-[#873620]/[.07] text-[#873620]"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM20 8v6m3-3h-6"/></svg></span><span class="metric-caption">Equipo</span></div>
+        <p class="metric-label">Personal activo</p>
+        <p class="metric-value" id="active-count">—</p>
+        <p class="metric-footnote">Trabajadores habilitados</p>
+      </article>
+      <article class="metric-card">
+        <div class="metric-card-top"><span class="metric-icon bg-amber-50 text-amber-700"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v14.5M4 19.5A2.5 2.5 0 0 1 6.5 17H20M8 7h8M8 11h6"/></svg></span><span class="metric-caption">QR</span></div>
+        <p class="metric-label">Carta activa de hoy</p>
+        <p class="metric-menu-title" id="active-menu-title" title="—">—</p>
+        <p class="metric-footnote">Publicada actualmente</p>
+      </article>
+      <article class="metric-card">
+        <div class="metric-card-top"><span class="metric-icon bg-green-50 text-green-700"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></span><span class="metric-caption">Hoy</span></div>
+        <p class="metric-label">Horas trabajadas hoy</p>
+        <p class="metric-value"><span id="today-hours">—</span><span class="metric-unit">h</span></p>
+        <p class="metric-footnote">Acumuladas hasta ahora</p>
+      </article>
+      <article class="metric-card">
+        <div class="metric-card-top"><span class="metric-icon bg-violet-50 text-violet-700"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M8 14h2m4 0h2m-8 3h2"/></svg></span><span class="metric-caption">Domingo–sábado</span></div>
+        <p class="metric-label">Horas esta semana</p>
+        <p class="metric-value"><span id="week-hours">—</span><span class="metric-unit">h</span></p>
+        <p class="metric-footnote">Acumuladas hasta ahora</p>
+      </article>
     </section>
   </div>
 </AdminShell>
 
 <script>
-  import { formatLimaDateTime } from "../../lib/date-time";
-
-  const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
-  const time = (s: string) => formatLimaDateTime(s);
   const limaHours = (hours: number) => Number(hours).toLocaleString("es-PE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const message = document.getElementById("dashboard-message")!;
   const load = async () => {
     const response = await fetch("/api/admin/dashboard", { cache: "no-store" });
-    const data = await response.json();
+    const data = await response.json().catch(() => ({}));
     if (!response.ok) { message.textContent = data.error ?? "Error al cargar."; return; }
     const readableDate = new Intl.DateTimeFormat("es-PE", { timeZone: "America/Lima", weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date(`${data.date}T12:00:00-05:00`));
     message.textContent = `Resumen de hoy · ${readableDate}`;
-    (document.getElementById("active-count")!).textContent = String(data.activeEmployees);
-    (document.getElementById("present-count")!).textContent = String(data.present);
-    (document.getElementById("closed-count")!).textContent = String(data.closedToday);
-    (document.getElementById("today-hours")!).textContent = limaHours(data.todayHours);
-    (document.getElementById("week-hours")!).textContent = limaHours(data.weekHours);
-    const openCount = document.getElementById("open-shift-count");
-    if (openCount) openCount.textContent = String(data.open.length);
-    document.getElementById("open-shifts")!.innerHTML = data.open.length ? data.open.map((s: any) => `<tr><td><span class="font-semibold text-stone-900">${esc(s.employee?.full_name)}</span></td><td><span class="rounded-full bg-stone-100 px-2.5 py-1 text-xs font-medium text-stone-600">${esc(s.employee?.role)}</span></td><td><span class="inline-flex items-center gap-2"><span class="size-2 rounded-full bg-green-500"></span>${time(s.clock_in)}</span></td></tr>`).join("") : '<tr><td class="table-empty" colspan="3"><span class="inline-flex items-center gap-2 rounded-full bg-green-50 px-3 py-2 text-sm font-semibold text-green-800"><span class="size-2 rounded-full bg-green-500"></span>No hay turnos abiertos</span></td></tr>';
-    document.getElementById("recent-shifts")!.innerHTML = data.recent.length ? data.recent.map((s: any) => {
-      const missed = s.source === "automatic_missed";
-      return `<tr><td><span class="font-semibold text-stone-900">${esc(s.employee?.full_name)}</span></td><td>${time(s.clock_in)}</td><td>${missed ? "Sin marcación" : s.clock_out ? time(s.clock_out) : "—"}</td><td><span class="rounded-full px-2.5 py-1 text-xs font-semibold ${missed ? "bg-amber-50 text-amber-800" : s.clock_out ? "bg-stone-100 text-stone-600" : "bg-green-50 text-green-800"}">${missed ? "Sin marcación" : s.clock_out ? "Finalizado" : "En curso"}</span></td></tr>`;
-    }).join("") : '<tr><td class="table-empty" colspan="4">Aún no hay registros de asistencia.</td></tr>';
+    (document.getElementById("active-count")!).textContent = String(data.activeEmployees ?? 0);
+    const activeMenuTitle = document.getElementById("active-menu-title")!;
+    const menuTitle = data.activeMenuTitle || "Sin carta activa";
+    activeMenuTitle.textContent = menuTitle;
+    activeMenuTitle.title = menuTitle;
+    (document.getElementById("today-hours")!).textContent = limaHours(data.todayHours ?? 0);
+    (document.getElementById("week-hours")!).textContent = limaHours(data.weekHours ?? 0);
   };
   await load();
 </script>
 
 <style is:global>
   @reference "../../styles/global.css";
-  .dashboard-date-strip { @apply flex items-center gap-3 rounded-2xl border border-[#873620]/10 bg-white px-4 py-3 shadow-sm; }
-  .dashboard-date-icon { @apply grid size-10 shrink-0 place-items-center rounded-xl bg-[#873620]/[.07] text-[#873620]; }
-  .dashboard-date-icon svg { width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-  .dashboard-metrics .metric-card { @apply relative min-w-0 overflow-hidden rounded-2xl border border-stone-200/80 bg-white p-4 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-md sm:p-5; }
-  .dashboard-metrics .metric-card::after { content: ""; position: absolute; inset: auto -1rem -2rem auto; width: 5rem; height: 5rem; border-radius: 9999px; background: rgb(135 54 32 / .035); }
-  .metric-card-top { @apply mb-4 flex items-center justify-between gap-2; }
-  .metric-icon { @apply grid size-10 shrink-0 place-items-center rounded-xl; }
-  .metric-icon svg { width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-  .metric-caption { @apply rounded-full bg-stone-100 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-stone-500; }
-  .metric-label { @apply min-h-10 text-sm font-medium leading-snug text-stone-600; }
-  .metric-value { @apply mt-1 flex items-baseline gap-1 font-display text-3xl font-semibold tracking-tight text-[#873620]; }
-  .metric-unit { @apply text-lg font-semibold text-stone-500; }
-  .metric-footnote { @apply mt-1 text-xs text-stone-400; }
-  .dashboard-panel { border: 1px solid rgb(135 54 32 / .09); }
-  #dashboard .data-table { @apply w-full min-w-[34rem] border-collapse text-left text-sm; }
-  #dashboard .data-table th { @apply border-b border-stone-300 px-3 py-3 text-xs font-bold uppercase tracking-wide text-stone-600; }
-  #dashboard .data-table td { @apply border-b border-stone-200 px-3 py-3; }
-  #dashboard .table-empty { padding: 1.75rem; text-align: center; color: #78716c; }
+  .dashboard-date-strip { @apply flex items-center gap-2.5 rounded-2xl border border-[#873620]/10 bg-white px-3.5 py-2.5 shadow-sm; }
+  .dashboard-date-icon { @apply grid size-9 shrink-0 place-items-center rounded-xl bg-[#873620]/[.07] text-[#873620]; }
+  .dashboard-date-icon svg { width: 1.1rem; height: 1.1rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .dashboard-metrics .metric-card { @apply relative min-w-0 overflow-hidden rounded-2xl border border-stone-200/80 bg-white p-3.5 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-md sm:p-4; }
+  .dashboard-metrics .metric-card::after { content: ""; position: absolute; inset: auto -1rem -2rem auto; width: 4rem; height: 4rem; border-radius: 9999px; background: rgb(135 54 32 / .035); }
+  .metric-card-top { @apply mb-2.5 flex items-center justify-between gap-2; }
+  .metric-icon { @apply grid size-8 shrink-0 place-items-center rounded-lg; }
+  .metric-icon svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .metric-caption { @apply rounded-full bg-stone-100 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-stone-500; }
+  .metric-label { @apply text-xs font-medium leading-snug text-stone-600; }
+  .metric-value { @apply mt-1 flex items-baseline gap-1 font-display text-2xl font-semibold tracking-tight text-[#873620]; }
+  .metric-unit { @apply text-sm font-semibold text-stone-500; }
+  .metric-menu-title { @apply mt-1 break-words font-display text-base font-semibold leading-tight text-[#873620]; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .metric-footnote { @apply mt-1 text-[11px] leading-snug text-stone-400; }
 </style>

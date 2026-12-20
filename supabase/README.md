@@ -43,6 +43,8 @@ administrativas; no existe acceso público al registro de turnos.
    - `supabase/migrations/202612140010_remove_permission_classification.sql`
    - `supabase/migrations/202612140011_schedule_and_attendance_start.sql`
    - `supabase/migrations/202612140012_manual_shifts_remove_kiosk.sql`
+   - `supabase/migrations/202612140013_shift_window_and_fault_days.sql`
+   - `supabase/migrations/202612140014_open_manual_shifts.sql`
 3. Comprueba que terminan sin errores. La primera crea asistencia y
    administradores; la segunda agrega versiones de carta y publicación; la
    tercera habilita eliminar borradores con registro de auditoría; la cuarta
@@ -57,7 +59,11 @@ administrativas; no existe acceso público al registro de turnos.
    clasifique días sin registros; la decimotercera elimina «permiso» y deja solo
    día libre o falta (con nota opcional para justificar); la decimocuarta agrega el corte
    global de asistencia y los días de descanso semanales por trabajador; la decimoquinta
-   elimina dispositivos, PIN y funciones del kiosco, y agrega el registro manual de turnos.
+   elimina dispositivos, PIN y funciones del kiosco, y agrega el registro manual de turnos;
+   la decimosexta fija la ventana de 07:00 a 01:00 del día siguiente para crear y corregir,
+   permite varios turnos por día y deja las faltas con nota opcional como único estado de
+   `attendance_day_status`; la decimoséptima permite dejar turnos manuales en curso sin
+   salida y completarlos después sin exigir motivo cuando solo se registra la salida.
    No crean usuarios ni datos demo.
 
 No ejecutes la migración si no has revisado primero el SQL. La aplicación no la
@@ -77,22 +83,23 @@ Solo los usuarios incluidos en `admin_users` pueden entrar al panel.
 ## 4. Gestionar la carta del QR
 
 1. Entra a `/admin/cartas`.
-2. Crea un borrador con **Carta actual (respaldo JSON)** para importar sin
-   modificar el `menu.json` que ya tienes. Ponle un nombre, por ejemplo
-   `Carta de noche`.
-3. La carta activa todavía no cambia. Selecciona el borrador para abrir el
+2. Las cartas guardadas aparecen como tarjetas compactas. La activa ofrece
+   **Ver** y **Duplicar**; los borradores ofrecen **Editar**, **Duplicar** y
+   eliminar. No hay formulario de creación ni selector de cartas: para crear
+   una versión nueva, duplica una carta guardada.
+3. La carta activa todavía no cambia. Toca **Ver** o **Editar** para abrir el
    editor visual; puedes cambiar categorías, productos, descripciones, precios,
    variantes, orden y visibilidad. La vista previa se parece a la carta pública.
-4. Pulsa **Guardar borrador** para guardar sin mostrarlo a los clientes.
+4. Pulsa **Guardar cambios** para guardar sin mostrarlo a los clientes.
 5. Pulsa **Publicar en el QR** para que esa carta sea la única visible en `/`.
-   La carta anterior queda guardada y puedes seleccionarla más adelante.
-6. Para preparar el menú de la mañana, copia la carta que prefieras, edita el
+   La carta anterior queda guardada y puedes abrirla o duplicarla más adelante.
+6. Para preparar el menú de la mañana, duplica la carta que prefieras, edita el
    borrador y publícalo cuando quieras cambiar el QR. El enlace y el código QR
    no cambian.
-7. Los borradores que no quieras conservar se eliminan con **Eliminar** en su
-   tarjeta; la carta que esté activa no se puede borrar.
+7. Los borradores que no quieras conservar se eliminan con el botón de eliminar
+   de su tarjeta; la carta que esté activa no se puede borrar.
 
-Antes de importar/publicar una carta en Supabase, `/` sigue mostrando exactamente
+Mientras no publiques una carta en Supabase, `/` sigue mostrando exactamente
 el JSON de respaldo. El JSON no se sobrescribe al crear o editar borradores.
 
 ## 5. Gestionar personal y registrar turnos
@@ -102,34 +109,44 @@ el JSON de respaldo. El JSON no se sobrescribe al crear o editar borradores.
 2. En `/admin/personal`, crea a los trabajadores con nombre, cargo, fecha de
    incorporación y días de descanso semanal. Ya no se asignan PIN ni hay
    credenciales de acceso para trabajadores.
-3. En `/admin/reportes`, abre **Detalle de turnos** y usa **Registrar turno
-   manualmente** para pasar el cuaderno al sistema: elige trabajador, fecha,
-   hora de entrada, hora de salida y una nota opcional. Si la salida es menor
-   que la entrada se registra al día siguiente; entrada y salida iguales se
-   rechazan. La fecha no puede ser anterior a la incorporación del trabajador.
-4. Los turnos manuales quedan con origen «Registrado por admin». Los turnos
+3. En `/admin/reportes`, usa el **Cuaderno semanal** (domingo a sábado, con
+   navegación entre semanas y opción para incluir inactivos). Pulsa una celda de
+   trabajador y día para abrir el diálogo de turnos y registra entrada, salida y
+   una nota opcional. Se permiten varios turnos para el mismo trabajador el
+   mismo día, siempre ordenados del turno más temprano al más tarde. Al aplicar
+   los filtros del reporte, el cuaderno se ajusta al trabajador/cargo y a las
+   fechas seleccionadas (hasta 7 días exactos; rangos mayores muestran la semana
+   inicial).
+4. Ventana horaria: el turno va de 07:00 del día del turno a 01:00 del día
+   siguiente (hora de Lima). Las horas 00:00–01:00 y otras anteriores a las
+   07:00 se escriben como horas del día siguiente; la salida debe ser posterior
+   a la entrada y no puede pasar de la 01:00 siguiente. Una entrada a las 01:00
+   se rechaza. La fecha del turno no puede ser anterior a la incorporación del
+   trabajador.
+5. Los turnos manuales quedan con origen «Registrado por admin». Los turnos
    antiguos del kiosco se muestran como históricos y pueden corregirse o
-   borrarse con motivo. No hay ventanas horarias ni cierre automático de
-   salidas: el administrador ingresa la hora real de salida.
-5. En `/admin/personal` se pueden eliminar registros sin turnos o pagos
+   borrarse con motivo. En el diálogo del día puedes agregar, editar o borrar
+   turnos (el borrado exige motivo y queda en auditoría).
+6. En `/admin/personal` se pueden eliminar registros sin turnos o pagos
    asociados; los que tienen historial se desactivan para preservar la
    integridad de reportes/auditoría. Reportes diario, semanal y mensual,
-   filtros por trabajador/cargo/estado/origen, correcciones con motivo,
-   exportación XLSX (resumen, detalle y pagos), PDF mediante el diálogo de
-   impresión, borrado administrativo de turnos con motivo/auditoría y estado de
-   pago diario/semanal/mensual están en `/admin/reportes`. El administrador
+   filtros por trabajador y cargo, exportación XLSX (resumen, turnos
+   registrados, pagos y faltas), PDF mediante el diálogo de impresión, y estado
+   de pago diario/semanal/mensual están en `/admin/reportes`. El administrador
    indica cuántos turnos están pagados de los turnos del periodo (por ejemplo,
    4 de 7); el panel muestra el saldo de turnos pendientes. No calcula montos
    salariales porque no hay tarifas por trabajador definidas.
-6. No se generan ausencias automáticamente: el reporte muestra cada día sin
-   marcación para que el administrador lo clasifique manualmente como día libre
-   o falta (con nota opcional para explicar el motivo, p. ej. enfermedad).
-   Ninguno de esos días se paga. El control de asistencia empieza en la fecha
-   global configurada en Reportes (si está vacía, en la fecha de incorporación
-   de cada trabajador); los días anteriores a ese corte y los días de descanso
-   semanales configurados en Personal no se listan. La semana de reportes y
-   pagos empieza el domingo y termina el sábado.
-7. La asistencia, los reportes y las pantallas administrativas muestran hora
+7. Todo día transcurrido sin registros se muestra directamente como **Falta**,
+   con una nota opcional (p. ej. enfermedad); no hay selector de clasificación
+   ni filtro «Solo con pendientes». Ninguna falta se paga. La falta se guarda en
+   `attendance_day_status` con estado `absence`; el `day_off` histórico se
+   convirtió en falta en la migración 013 y los días de descanso semanal se
+   configuran en Personal (`day_off_weekdays`). El control de asistencia empieza
+   en la fecha global configurada en Reportes (si está vacía, en la fecha de
+   incorporación de cada trabajador); los días anteriores a ese corte y los días
+   de descanso semanal no se listan. La semana de reportes y pagos empieza el
+   domingo y termina el sábado.
+8. La asistencia, los reportes y las pantallas administrativas muestran hora
    local con indicador a. m./p. m.
 
 ## 6. Probar localmente

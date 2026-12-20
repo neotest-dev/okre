@@ -1,13 +1,7 @@
 import { getAdmin, json, limaDate, limaMidnight, weekStartLima } from "../../../lib/admin";
+import { overlapHours } from "../../../lib/attendance";
 
 export const prerender = false;
-const SHIFT_SELECT = "id, employee_id, clock_in, clock_out, source, employee:employees(id, full_name, role)";
-
-function overlapHours(shift: any, from: number, to: number, now: number) {
-  const start = Math.max(new Date(shift.clock_in).getTime(), from);
-  const end = Math.min(shift.clock_out ? new Date(shift.clock_out).getTime() : now, to);
-  return Math.max(0, end - start) / 3_600_000;
-}
 
 export async function GET({ cookies, request }: { cookies: import("astro").AstroCookies; request: Request }) {
   const auth = await getAdmin(cookies, request);
@@ -19,29 +13,43 @@ export async function GET({ cookies, request }: { cookies: import("astro").Astro
   const week = weekStartLima(now);
   const weekStart = limaMidnight(week);
 
-  const [employees, open, todayShifts, weekShifts, recent] = await Promise.all([
-    auth.db.from("employees").select("id", { count: "exact", head: true }).eq("active", true),
-    auth.db.from("attendance").select(SHIFT_SELECT).is("clock_out", null).order("clock_in", { ascending: false }),
-    auth.db.from("attendance").select(SHIFT_SELECT).lt("clock_in", tomorrow.toISOString())
-      .or(`clock_out.is.null,clock_out.gt.${todayStart.toISOString()}`),
-    auth.db.from("attendance").select(SHIFT_SELECT).lt("clock_in", now.toISOString())
-      .or(`clock_out.is.null,clock_out.gt.${weekStart.toISOString()}`),
-    auth.db.from("attendance").select(SHIFT_SELECT).order("clock_in", { ascending: false }).limit(12),
+  const [employees, activeMenu] = await Promise.all([
+    auth.db.from("employees").select("id").eq("active", true),
+    auth.db.from("menu_versions").select("title").eq("is_active", true).maybeSingle(),
   ]);
-  if ([employees, open, todayShifts, weekShifts, recent].some((result) => result.error)) {
-    return json({ error: "No se pudieron cargar los datos del dashboard. Verifica que aplicaste la migración SQL." }, 503);
+  if (employees.error || activeMenu.error) {
+    return json({ error: "No se pudieron cargar los datos del resumen. Verifica que aplicaste las migraciones SQL." }, 503);
+  }
+  const activeIds = (employees.data ?? []).map((employee: any) => employee.id);
+  let todayShifts: any[] = [];
+  let weekShifts: any[] = [];
+  if (activeIds.length) {
+    const [todayResult, weekResult] = await Promise.all([
+      auth.db.from("attendance").select("clock_in, clock_out").in("employee_id", activeIds)
+        .lt("clock_in", tomorrow.toISOString())
+        .or(`clock_out.is.null,clock_out.gt.${todayStart.toISOString()}`),
+      auth.db.from("attendance").select("clock_in, clock_out").in("employee_id", activeIds)
+        .lt("clock_in", now.toISOString())
+        .or(`clock_out.is.null,clock_out.gt.${weekStart.toISOString()}`),
+    ]);
+    if (todayResult.error || weekResult.error) {
+      return json({ error: "No se pudieron cargar los datos del resumen. Verifica que aplicaste las migraciones SQL." }, 503);
+    }
+    todayShifts = todayResult.data ?? [];
+    weekShifts = weekResult.data ?? [];
   }
   const nowMs = now.getTime();
-  const todayHours = (todayShifts.data ?? []).reduce((sum: number, s: any) => sum + overlapHours(s, todayStart.getTime(), tomorrow.getTime(), nowMs), 0);
-  const weekHours = (weekShifts.data ?? []).reduce((sum: number, s: any) => sum + overlapHours(s, weekStart.getTime(), nowMs, nowMs), 0);
+  const todayHours = todayShifts.reduce((sum: number, shift: any) => (
+    sum + overlapHours(shift.clock_in, shift.clock_out, todayStart.getTime(), tomorrow.getTime(), nowMs)
+  ), 0);
+  const weekHours = weekShifts.reduce((sum: number, shift: any) => (
+    sum + overlapHours(shift.clock_in, shift.clock_out, weekStart.getTime(), nowMs, nowMs)
+  ), 0);
   return json({
-    date: today, activeEmployees: employees.count ?? 0, present: open.data?.length ?? 0,
-    openShifts: open.data?.length ?? 0,
-    closedToday: (todayShifts.data ?? []).filter((s: any) => {
-      const clockOut = s.clock_out ? new Date(s.clock_out).getTime() : 0;
-      return s.source !== "automatic_missed" && clockOut >= todayStart.getTime() && clockOut < tomorrow.getTime();
-    }).length,
-    todayHours: Number(todayHours.toFixed(2)), weekHours: Number(weekHours.toFixed(2)),
-    open: open.data ?? [], recent: recent.data ?? [],
+    date: today,
+    activeEmployees: activeIds.length,
+    activeMenuTitle: activeMenu.data?.title ?? null,
+    todayHours: Number(todayHours.toFixed(2)),
+    weekHours: Number(weekHours.toFixed(2)),
   });
 }
