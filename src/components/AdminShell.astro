@@ -1,7 +1,14 @@
 ---
 import StaffLayout from "../layouts/StaffLayout.astro";
 const { title, adminName } = Astro.props;
-const pathname = Astro.url.pathname;
+const pathname = Astro.url.pathname.replace(/\/+$/, "") || "/";
+const tabTitles: Record<string, string> = {
+  "/admin": "RESUMEN - OKRE",
+  "/admin/cartas": "CARTAS - OKRE",
+  "/admin/personal": "PERSONAL - OKRE",
+  "/admin/reportes": "REPORTES - OKRE",
+};
+const tabTitle = tabTitles[pathname] ?? `${title.toUpperCase()} - OKRE`;
 const navItems = [
   { href: "/admin", label: "Resumen" },
   { href: "/admin/cartas", label: "Cartas QR" },
@@ -10,7 +17,7 @@ const navItems = [
 ];
 ---
 
-<StaffLayout title={`${title} | OKRE · Administración`}>
+<StaffLayout title={tabTitle}>
   <div class="min-h-dvh">
     <header class="sticky top-0 z-40 border-b border-[#873620]/15 bg-[#f5eee5]/95 shadow-[0_8px_24px_-20px_rgba(67,35,22,.55)] backdrop-blur-xl">
       <div class="mx-auto flex max-w-6xl flex-wrap items-center gap-3 px-4 py-3 sm:px-6 sm:py-4">
