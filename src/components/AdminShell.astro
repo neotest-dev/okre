@@ -7,6 +7,7 @@ const tabTitles: Record<string, string> = {
   "/admin/cartas": "CARTAS - OKRE",
   "/admin/personal": "PERSONAL - OKRE",
   "/admin/reportes": "REPORTES - OKRE",
+  "/admin/planillas": "PERSONAL Y PLANILLAS - OKRE",
 };
 const tabTitle = tabTitles[pathname] ?? `${title.toUpperCase()} - OKRE`;
 const navItems = [
@@ -14,6 +15,7 @@ const navItems = [
   { href: "/admin/cartas", label: "Cartas QR" },
   { href: "/admin/personal", label: "Personal" },
   { href: "/admin/reportes", label: "Reportes y pagos" },
+  { href: "/admin/planillas", label: "Personal y Planillas" },
 ];
 ---
 

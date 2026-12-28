@@ -1,0 +1,110 @@
+---
+type Section = 'attendance' | 'employees' | 'schedules' | 'payroll' | 'payments';
+interface Props { section: Section }
+const guides: Record<Section, { title: string; steps: string[]; examples: string[]; reminder: string }> = {
+  attendance: {
+    title: 'Cómo registrar la asistencia',
+    steps: [
+      'Selecciona la fecha de asistencia. Puedes usar las flechas para ir al día anterior o siguiente.',
+      'Aparecerán los trabajadores programados. Si no encuentras a alguien, revisa los filtros de trabajador y cargo, su horario y si el local abre ese turno.',
+      'En cada turno elige el estado: Asistió, Falta injustificada, permiso, descanso u otro estado disponible.',
+      'Solo para meseros: escribe entrada y salida en formato de 24 horas y los minutos de pausa no remunerada. Registra mañana y noche por separado.',
+      'Pulsa Guardar mañana o Guardar noche. Para corregirlo, cambia los datos del mismo turno y vuelve a guardar.',
+      'Si viene un ocasional, usa Agregar ocasional / turno adicional. Selecciona a alguien existente o escribe el nombre del nuevo trabajador y elige sus turnos. Luego registra su asistencia.',
+    ],
+    examples: [
+      'Mesero: entrada 18:30 y salida 00:30 = 6 horas, antes de descontar pausas. El sistema reconoce que salió al día siguiente.',
+      'Ayudante o cajero: basta marcar Asistió y guardar el turno; no necesita entrada y salida.',
+    ],
+    reminder: 'Pendiente no significa falta. Un ocasional sin programación no genera falta. Si una persona viene en su descanso, programa primero la excepción desde Horarios o usa Programar turno adicional / cambio. El total del día muestra el pago base y descuentos; revisa sueldos mensuales y extras en Planillas.',
+  },
+  employees: {
+    title: 'Cómo registrar un trabajador y su pago',
+    steps: [
+      'Completa nombre, cargo, tipo fijo u ocasional y fecha de ingreso. El DNI, el cese y las observaciones se completan cuando correspondan.',
+      'Pulsa Guardar trabajador. Después configura su Remuneración por trabajador; guardar sus datos personales no crea por sí solo un horario ni una tarifa nueva.',
+      'Selecciona al trabajador, la fecha Vigente desde y la modalidad. Completa los importes que aparecen y pulsa Guardar nueva vigencia.',
+      'Para cambiar un sueldo o tarifa, usa una nueva fecha de vigencia. Las reglas de periodos cerrados quedan protegidas.',
+      'Para modificar datos existentes, pulsa Editar / configurar remuneración en el directorio. Usa Nuevo trabajador para limpiar el formulario antes de registrar otra persona.',
+      'Finalmente entra a Horarios para programar su semana o sus fechas de trabajo.',
+    ],
+    examples: [
+      'Mesero: Por hora, tarifa inicial S/ 6.25. Ayudante o cajero: Por turno, S/ 50 mañana y S/ 50 noche, o la tarifa individual acordada.',
+      'Pago diario de S/ 80: con distribución mañana 57.5%, se generan S/ 46 por mañana y S/ 34 por noche cuando ambos están programados. Si solo hay un turno programado, asistir a ese turno genera S/ 80.',
+      'Mensual de S/ 3,000: distribución de descuento mañana 57% y noche 43%; la referencia diaria es sueldo ÷ 30. El cálculo del periodo se prorratea por los días de cada mes.',
+    ],
+    reminder: 'Las tarifas son por persona, no por su nombre. Los parámetros de pago y descuento son internos y deben revisarse según lo acordado con el trabajador. Configura la jornada ordinaria diaria y semanal del mesero antes de liquidar sobretiempo.',
+  },
+  schedules: {
+    title: 'Cómo programar turnos, descansos y cierres',
+    steps: [
+      'En Ámbito elige Local completo para definir apertura, o el nombre de una persona para definir cuándo trabaja.',
+      'Para un horario permanente, elige Semanal, selecciona el día de la semana y las fechas de vigencia. Marca mañana y noche como programados o no programados y guarda. Repite para los demás días necesarios.',
+      'Para cambiar solo una fecha, elige Excepción por fecha, completa Fecha excepción y los turnos de ese día. No se modifica la programación semanal.',
+      'Para descanso en una fecha: selecciona al trabajador, crea una excepción, deja ambos turnos no programados y elige Descanso remunerado: Sí, si corresponde.',
+      'Si viene a trabajar ese día de descanso, guarda la excepción de esa fecha con el turno programado y Descanso remunerado: No.',
+      'Para un cierre extraordinario o feriado: selecciona Local completo, Excepción por fecha y deja cerrado el turno afectado o ambos. Escribe el motivo y guarda.',
+    ],
+    examples: [
+      'Viernes regular: mañana abierta y noche cerrada. Sábado regular: mañana cerrada y noche abierta.',
+      'El local no abrirá una noche por reparación: crea una excepción del Local completo para esa fecha, deja mañana abierta y noche cerrada. Ese turno no generará falta ni descuento.',
+    ],
+    reminder: 'Para registrar asistencia deben estar abiertos tanto el turno del local como el turno personal. El cierre del local tiene prioridad. Para volver al horario regular tras una excepción, usa una fecha de fin de vigencia que coincida con la fecha de la excepción. Para un permiso de un turno ya programado, usa su estado en Asistencia.',
+  },
+  payroll: {
+    title: 'Cómo revisar y cerrar una planilla',
+    steps: [
+      'Selecciona Periodo desde y Hasta arriba, y pulsa Consultar periodo. El periodo inicial va del 14 al 13 del mes siguiente.',
+      'Revisa por trabajador días, turnos, horas, base, extras, descuentos, total generado, pagos y saldo. Puedes filtrar por trabajador o cargo.',
+      'Si faltan asistencias, vuelve a Asistencia para completarlas. Si faltan tarifas, configúralas en Trabajadores con la vigencia correspondiente.',
+      'Revisa el sobretiempo del mesero y apruébalo en sus registros de asistencia cuando corresponda. Los demás trabajadores pueden recibir un concepto manual autorizado, sin registrar horas.',
+      'Para un adicional, descuento o sobretiempo manual, completa Conceptos manuales autorizados con trabajador, fecha, monto y motivo. Cada envío agrega un concepto; no repitas uno ya registrado.',
+      'Guarda como Borrador o En revisión mientras verificas. Cuando termines, pulsa Cerrar planilla y confirma. Puedes descargar los resultados con Exportar Excel.',
+      'En Historial de planillas pulsa Consultar para abrir un periodo guardado.',
+    ],
+    examples: [
+      'Mesero con 10 horas a S/ 6.25, jornada ordinaria aplicable de 8 horas y extras aprobadas: base S/ 62.50 más sobretasa S/ 3.13 = S/ 65.63. Las horas base no se pagan dos veces.',
+      'El saldo refleja el total generado menos los movimientos vigentes, incluyendo adelantos. Un pago posterior al cierre actualiza el saldo sin cambiar la remuneración cerrada.',
+    ],
+    reminder: 'El cierre afecta al periodo completo, aunque estés viendo un filtro. Una planilla cerrada no permite modificar sus importes. Si quedan asistencias o extras pendientes, se pedirá confirmación expresa; una tarifa faltante bloquea el cierre. No cierres sin revisar los pendientes.',
+  },
+  payments: {
+    title: 'Cómo registrar pagos y adelantos',
+    steps: [
+      'Selecciona arriba el periodo al que corresponde el dinero y pulsa Consultar periodo. La fecha de entrega puede ser posterior a ese periodo o a su cierre.',
+      'Elige al trabajador y la fecha real de entrega.',
+      'Selecciona Adelanto, Pago parcial o Pago de planilla. Indica Efectivo, Yape o Transferencia y el monto entregado.',
+      'Completa el número de operación y las observaciones cuando correspondan. Pulsa Registrar movimiento en periodo seleccionado.',
+      'Verifica el movimiento en la lista y revisa el nuevo saldo en Planillas. Cada entrega se registra una sola vez.',
+      'Si te equivocas, pulsa Revertir en el movimiento e indica el motivo. El registro se conserva en el historial y deja de descontarse del saldo.',
+    ],
+    examples: [
+      'Remuneración generada S/ 1,000, adelanto S/ 100 y pago parcial S/ 300: queda un saldo de S/ 600. Al liquidarlo, registra solo los S/ 600 que entregas en ese momento.',
+    ],
+    reminder: 'No vuelvas a registrar un adelanto al pagar la liquidación. Consulta Pagado total y Saldo en Planillas antes de entregar dinero. Los movimientos del módulo anterior se muestran como historial y también se consideran en el saldo de su trabajador y periodo.',
+  },
+};
+const guide = guides[Astro.props.section];
+---
+<details class="personnel-help">
+  <summary>Manual de uso · {guide.title}</summary>
+  <div class="personnel-help-content">
+    <ol>{guide.steps.map(step => <li>{step}</li>)}</ol>
+    <div class="personnel-help-examples">
+      <strong>Ejemplos prácticos</strong>
+      <ul>{guide.examples.map(example => <li>{example}</li>)}</ul>
+    </div>
+    <p><strong>Recuerda:</strong> {guide.reminder}</p>
+  </div>
+</details>
+<style>
+  .personnel-help { border:1px solid #87362030;border-radius:.85rem;background:#fff8ef; }
+  .personnel-help > summary { padding:.85rem 1rem;color:#873620;font-size:.85rem;line-height:1.5; }
+  .personnel-help > summary:focus-visible { outline:2px solid #873620;border-radius:.85rem;outline-offset:2px; }
+  .personnel-help-content { padding:0 1rem 1rem;font-size:.85rem;line-height:1.7; }
+  .personnel-help-content ol { list-style:decimal;padding-left:1.5rem; }
+  .personnel-help-content li + li { margin-top:.5rem; }
+  .personnel-help-examples { margin-top:1rem;padding:.8rem;border-radius:.65rem;background:white; }
+  .personnel-help-examples ul { list-style:disc;padding-left:1.2rem;margin-top:.4rem; }
+  .personnel-help-content > p { margin-bottom:0; }
+</style>

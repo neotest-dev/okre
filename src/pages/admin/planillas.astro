@@ -1,0 +1,10 @@
+---
+import AdminShell from '../../components/AdminShell.astro';
+import PersonnelModule from '../../components/PersonnelModule.astro';
+import {getAdmin} from '../../lib/admin';
+export const prerender=false;
+Astro.response.headers.set('Cache-Control','no-store');
+const auth=await getAdmin(Astro.cookies,Astro.request);
+if(!auth)return Astro.redirect('/admin/login?next=%2Fadmin%2Fplanillas');
+---
+<AdminShell title="Personal y Planillas" adminName={auth.admin.full_name}><PersonnelModule /></AdminShell>

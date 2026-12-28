@@ -1,0 +1,74 @@
+---
+import PersonnelHelp from './PersonnelHelp.astro';
+const weekdays=['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
+---
+<section id="personnel" class="personnel">
+  <nav class="tabs" aria-label="Personal y Planillas">
+    <button data-tab="attendance" class="selected">Asistencia</button><button data-tab="employees">Trabajadores</button><button data-tab="schedules">Horarios</button><button data-tab="payroll">Planillas</button><button data-tab="payments">Pagos y adelantos</button>
+  </nav>
+  <p id="personnel-message" role="status" aria-live="polite"></p>
+  <div class="toolbar"><label>Periodo desde<input id="period-from" type="date" /></label><label>Hasta<input id="period-to" type="date" /></label><button id="reload">Consultar periodo</button><label>Trabajador<select id="filter-employee"><option value="">Todos</option></select></label><label>Cargo<input id="filter-role" placeholder="Todos" /></label></div>
+  <section data-panel="attendance">
+    <header><div><h2>Asistencia diaria</h2><p>Solo los meseros registran horas. Pendiente nunca significa falta.</p></div><label>Fecha<input id="attendance-date" type="date" /></label></header>
+    <PersonnelHelp section="attendance" />
+    <div class="toolbar"><button id="previous-day">← Día</button><button id="next-day">Día →</button><button id="add-occasional">Agregar ocasional / turno adicional</button></div>
+    <p id="day-total"></p><div id="attendance-list" class="attendance-list"></div>
+    <dialog id="occasional-dialog"><form id="occasional-form" class="form-grid"><h3>Agregar trabajador para esta fecha</h3><label>Trabajador existente<select name="employee_id" class="employee-select" data-local="true"></select></label><label>O crear nuevo: nombre<input name="new_name" maxlength="120" /></label><label>Cargo del nuevo<select name="role"><option>Mesero</option><option>Ayudante de cocina</option><option>Cajero</option></select></label><label>Programar<select name="shifts"><option value="both">Ambos turnos</option><option value="morning">Mañana</option><option value="night">Noche</option></select></label><button>Agregar a asistencia</button><button type="button" id="cancel-occasional">Cancelar</button></form></dialog>
+  </section>
+  <section data-panel="employees" hidden>
+    <h2>Trabajadores</h2><p>Selecciona Editar en el directorio. Las tarifas se guardan como versiones con vigencia.</p>
+    <PersonnelHelp section="employees" />
+    <form id="employee-form" class="form-grid">
+      <input name="id" type="hidden" /><label>Nombres y apellidos<input name="full_name" maxlength="120" required /></label><label>Cargo<select name="role"><option>Mesero</option><option>Ayudante de cocina</option><option>Cajero</option><option>Cocinero</option><option>Otros</option></select></label><label>Tipo<select name="employment_type"><option value="fixed">Fijo</option><option value="occasional">Ocasional</option></select></label><label>DNI opcional<input name="dni" maxlength="20" /></label><label>Ingreso<input name="hired_on" type="date" required /></label><label>Cese<input name="ceased_on" type="date" /></label><label>Estado<select name="active"><option value="true">Activo</option><option value="false">Inactivo</option></select></label><label>Observaciones<input name="notes" maxlength="1000" /></label><button>Guardar trabajador</button><button id="new-employee" type="button" class="light">Nuevo trabajador</button>
+    </form>
+    <h3>Remuneración por trabajador</h3>
+    <form id="rule-form" class="form-grid">
+      <label>Trabajador<select name="employee_id" class="employee-select" required></select></label><label>Vigente desde<input name="effective_from" type="date" required /></label><label>Modalidad<select name="mode"><option value="hourly">Por hora (mesero)</option><option value="turn">Por turno</option><option value="daily">Por día</option><option value="monthly">Mensual</option></select></label>
+      <label>Tarifa hora S/<input name="hourly_rate" type="number" min="0" step="0.0001" value="6.25" required /></label><label>Turno mañana S/<input name="morning_rate" type="number" min="0" step="0.01" value="50" required /></label><label>Turno noche S/<input name="night_rate" type="number" min="0" step="0.01" value="50" required /></label><label>Pago diario S/<input name="daily_rate" type="number" min="0" step="0.01" value="80" required /></label><label>Sueldo mensual S/<input name="monthly_salary" type="number" min="0" step="0.01" value="3000" required /></label>
+      <label>Distribución diaria mañana %<input name="daily_morning" type="number" min="0" max="100" step="0.001" value="57.5" required /></label><label>Descuento mensual mañana %<input name="monthly_morning" type="number" min="0" max="100" step="0.001" value="57" required /></label>
+      <label>Jornada diaria ordinaria (horas)<input name="ordinary_daily" type="number" min="0.01" max="24" step="0.01" placeholder="Pendiente de configurar" /></label><label>Jornada semanal ordinaria (horas)<input name="ordinary_weekly" type="number" min="0.01" max="168" step="0.01" placeholder="Pendiente de configurar" /></label><label>Primeras 2 horas extras %<input name="ot_first" type="number" min="0" step="0.01" value="25" required /></label><label>Siguientes horas extras %<input name="ot_next" type="number" min="0" step="0.01" value="35" required /></label><button>Guardar nueva vigencia</button>
+    </form>
+    <p>La noche recibe el porcentaje restante. Referencia diaria: 80 × 57.5% = 46; noche = 34. Mensual: sueldo ÷ 30 y reparto 57% / 43%. Parámetros internos sujetos a revisión laboral.</p>
+    <div id="employee-list"></div><details><summary>Historial de tarifas</summary><div id="rule-history"></div></details>
+  </section>
+  <section data-panel="schedules" hidden>
+    <h2>Horarios y excepciones</h2><p>Primero configura el local y después el horario personal. Una excepción por fecha tiene prioridad; no cambia la programación permanente. El local cerrado siempre excluye faltas y descuentos.</p>
+    <PersonnelHelp section="schedules" />
+    <form id="schedule-form" class="form-grid">
+      <label>Ámbito<select name="employee_id" class="employee-select" data-local="true"><option value="">Local completo</option></select></label><label>Tipo<select name="type"><option value="weekly">Semanal</option><option value="exception">Excepción por fecha</option></select></label><label>Día de semana<select name="weekday">{weekdays.map((day,i)=><option value={i}>{day}</option>)}</select></label><label>Fecha excepción<input name="work_date" type="date" /></label><label>Vigente desde<input name="effective_from" type="date" required /></label><label>Vigente hasta (opcional)<input name="effective_to" type="date" /></label><label>Mañana<select name="morning"><option value="true">Programado / abierto</option><option value="false">No programado / cerrado</option></select></label><label>Noche<select name="night"><option value="true">Programado / abierto</option><option value="false">No programado / cerrado</option></select></label><label>Descanso remunerado<select name="paid_rest"><option value="false">No</option><option value="true">Sí (ambos turnos libres)</option></select></label><label>Inicio mañana<input name="morning_in" type="time" value="08:00" required /></label><label>Fin mañana<input name="morning_out" type="time" value="16:00" required /></label><label>Inicio noche<input name="night_in" type="time" value="18:00" required /></label><label>Fin noche<input name="night_out" type="time" value="00:00" required /></label><label>Motivo / cambio / permiso<input name="reason" maxlength="1000" /></label><button>Guardar programación</button>
+    </form><div id="schedule-history"></div>
+  </section>
+  <section data-panel="payroll" hidden>
+    <h2>Planillas del periodo</h2><p>El sueldo mensual se prorratea por los días de cada mes calendario dentro del periodo. Pendientes no descuentan. Un cierre conserva las reglas e importes originales.</p>
+    <PersonnelHelp section="payroll" />
+    <div id="dashboard" class="cards"></div><div id="breakdowns"></div>
+    <div class="toolbar"><button id="save-draft">Guardar borrador</button><button id="save-review">En revisión</button><button id="close-run">Cerrar planilla</button><button id="export">Exportar Excel</button><span id="run-state"></span></div>
+    <div class="table-wrap"><table><thead><tr><th>Trabajador</th><th>Días / turnos / horas</th><th>Base</th><th>Extras</th><th>Adicionales</th><th>Descuentos</th><th>Total</th><th>Adelantos</th><th>Pagado total</th><th>Saldo</th><th>Estado</th></tr></thead><tbody id="payroll-rows"></tbody></table></div>
+    <h3>Conceptos manuales autorizados</h3><form id="concept-form" class="form-grid"><label>Trabajador<select name="employee_id" class="employee-select" required></select></label><label>Fecha<input name="work_date" type="date" required /></label><label>Concepto<select name="kind"><option value="addition">Adicional remunerativo</option><option value="deduction">Descuento</option><option value="manual_overtime">Sobretiempo manual autorizado</option></select></label><label>Monto S/<input name="amount" type="number" min="0.01" step="0.01" required /></label><label>Motivo y autorización<input name="note" required minlength="3" maxlength="1000" /></label><button>Registrar concepto</button></form><div id="concept-list"></div>
+    <h3>Historial de planillas</h3><div id="run-history"></div><details><summary>Cierres del módulo anterior (consulta histórica)</summary><p>Los cierres anteriores conservan sus fórmulas originales. Para registros anteriores a la nueva asistencia, consulta también Reportes.</p><div id="legacy-history"></div></details>
+  </section>
+  <section data-panel="payments" hidden>
+    <h2>Pagos y adelantos</h2><p>Los movimientos afectan el saldo una sola vez. Puedes pagar después del cierre y revertir con motivo.</p>
+    <PersonnelHelp section="payments" />
+    <form id="payment-form" class="form-grid"><label>Trabajador<select name="employee_id" class="employee-select" required></select></label><label>Fecha de entrega<input name="occurred_on" type="date" required /></label><label>Tipo<select name="kind"><option value="advance">Adelanto</option><option value="partial">Pago parcial</option><option value="settlement">Pago de planilla</option></select></label><label>Método<select name="method"><option value="cash">Efectivo</option><option value="yape">Yape</option><option value="transfer">Transferencia</option></select></label><label>Monto S/<input name="amount" type="number" min="0.01" step="0.01" required /></label><label>Número de operación<input name="operation" maxlength="120" /></label><label>Observaciones<input name="note" maxlength="1000" /></label><button>Registrar movimiento en periodo seleccionado</button></form><div id="payments-list"></div><details><summary>Movimientos del módulo anterior (consulta histórica)</summary><p>Se conservan como historial separado. Revisa estos movimientos antes de liquidar un periodo anterior con el nuevo motor.</p><div id="legacy-payments"></div></details>
+  </section>
+</section>
+<script>
+  import '../scripts/personnel';
+</script>
+<style is:global>
+  .personnel { color:#422d22; }.personnel [hidden] { display:none!important; }
+  .personnel dialog { width:min(650px,95vw);max-height:90dvh;overflow-y:auto;border-radius:1rem;padding:1rem;background:#fffdfb;margin:auto; }.personnel dialog::backdrop { background:#0008; }
+  .personnel .tabs,.personnel .toolbar { display:flex;flex-wrap:wrap;align-items:end;gap:.65rem;margin-bottom:1rem; }
+  .personnel section[data-panel] { background:#fffdfb;border:1px solid #87362022;border-radius:1.4rem;padding:1.2rem; }
+  .personnel h2 { font-family:var(--font-display);font-size:1.4rem;color:#873620;margin-bottom:.4rem; }.personnel h3 { font-weight:700;margin:1.4rem 0 .6rem; }
+  .personnel p { font-size:.85rem;line-height:1.6;margin:.5rem 0 1rem; }.personnel label { display:grid;gap:.35rem;font-size:.78rem;font-weight:600;min-width:0; }
+  .personnel input,.personnel select { background:white;border:1px solid #c8bdb4;border-radius:.65rem;padding:.6rem;width:100%;min-width:0;min-height:2.65rem;color:#352920; }
+  .personnel input:focus,.personnel select:focus { outline:2px solid #87362055; }.personnel button { border-radius:.7rem;min-height:2.65rem;padding:.6rem .85rem;background:#873620;color:white;font-size:.8rem;font-weight:700;cursor:pointer; }
+  .personnel button.light,.personnel .tabs button { background:#fff8ef;color:#873620;border:1px solid #87362033; }.personnel .tabs button.selected { background:#873620;color:white; }
+  .personnel button:disabled { opacity:.45;cursor:wait; }.personnel .form-grid { display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:.8rem;background:#f8f3ed;padding:1rem;border-radius:1rem;margin:1rem 0;align-items:end; }
+  .personnel .cards { display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:.7rem;margin:1rem 0; }.personnel .cards article { padding:1rem;background:#f5eee5;border-radius:.9rem; }.personnel .cards strong { display:block;font-size:1.3rem;margin-top:.4rem; }
+  .personnel .table-wrap { overflow-x:auto; }.personnel table { width:100%;border-collapse:collapse;font-size:.78rem; }.personnel th,.personnel td { padding:.65rem;border-bottom:1px solid #e5dbd1;text-align:left; }.personnel th { background:#f5eee5; }
+  .personnel header,.personnel .item { display:flex;flex-wrap:wrap;gap:1rem;justify-content:space-between;align-items:center; }.personnel .item { padding:.85rem;border-bottom:1px solid #e6ddd3; }.personnel small { display:block;color:#736357; }.personnel .attendance-card { border:1px solid #dacfc3;border-radius:1rem;padding:1rem;margin:.8rem 0; }.personnel .shift-grid { display:grid;grid-template-columns:1fr 1fr;gap:.8rem; }.personnel .shift-box { padding:.8rem;background:#f8f3ed;border-radius:.8rem; }.personnel .shift-box.closed { opacity:.65; }.personnel .shift-box label { margin:.45rem 0; }.personnel .shift-box h3 { margin:0 0 .6rem; }.personnel #personnel-message { padding:.7rem;background:#fff5d9;border-radius:.7rem;min-height:2.5rem; }.personnel #personnel-message.error { background:#fee2e2;color:#991b1b; }.personnel details { margin:.8rem 0; }.personnel summary { cursor:pointer;font-weight:700; }
+  @media(max-width:600px){.personnel .shift-grid{grid-template-columns:1fr}.personnel section[data-panel]{padding:.8rem}.personnel .toolbar label{flex:1 1 130px}}
+</style>

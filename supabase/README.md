@@ -45,6 +45,12 @@ administrativas; no existe acceso público al registro de turnos.
    - `supabase/migrations/202612140012_manual_shifts_remove_kiosk.sql`
    - `supabase/migrations/202612140013_shift_window_and_fault_days.sql`
    - `supabase/migrations/202612140014_open_manual_shifts.sql`
+    - `supabase/migrations/202612280001_payroll_module.sql`
+    - `supabase/migrations/202612280002_payroll_worker_types_and_hourly_roles.sql`
+    - `supabase/migrations/202612280003_payroll_schedule_and_editable_rules.sql`
+    - `supabase/migrations/202612280004_daily_pay_rate.sql`
+    - `supabase/migrations/202612280005_calendar_day_status_optional_note.sql`
+    - `supabase/migrations/202612280006_personnel_payroll.sql`
 3. Comprueba que terminan sin errores. La primera crea asistencia y
    administradores; la segunda agrega versiones de carta y publicación; la
    tercera habilita eliminar borradores con registro de auditoría; la cuarta
@@ -63,7 +69,14 @@ administrativas; no existe acceso público al registro de turnos.
    la decimosexta fija la ventana de 07:00 a 01:00 del día siguiente para crear y corregir,
    permite varios turnos por día y deja las faltas con nota opcional como único estado de
    `attendance_day_status`; la decimoséptima permite dejar turnos manuales en curso sin
-   salida y completarlos después sin exigir motivo cuando solo se registra la salida.
+   salida y completarlos después sin exigir motivo cuando solo se registra la salida;
+   la decimoctava agrega Planillas y pagos de forma aditiva: perfil de pago por trabajador,
+   asistencia por turno, transacciones, feriados, cierres e historial. No modifica ni elimina
+   los registros existentes de asistencia, pagos o personal; la decimonovena agrega el tipo
+   fijo/ocasional y habilita cálculo por horas para ayudantes ocasionales; la vigésima permite
+   editar sueldo/modalidad y guardar el horario semanal del local; la vigésima primera agrega tarifa
+   diaria configurable; la vigésima segunda permite el registro de descansos fecha por fecha y notas
+   opcionales en las faltas.
    No crean usuarios ni datos demo.
 
 No ejecutes la migración si no has revisado primero el SQL. La aplicación no la
@@ -149,7 +162,53 @@ el JSON de respaldo. El JSON no se sobrescribe al crear o editar borradores.
 8. La asistencia, los reportes y las pantallas administrativas muestran hora
    local con indicador a. m./p. m.
 
-## 6. Probar localmente
+## 6. Planillas y pagos
+
+1. El módulo actual es **Personal y Planillas** en `/admin/planillas`. Si ya aplicaste Planillas
+   hasta `202612280005`, ejecuta únicamente `supabase/migrations/202612280006_personnel_payroll.sql`.
+   Si faltan migraciones anteriores, aplica primero las pendientes en orden. No repitas las ya aplicadas.
+2. **Trabajadores:** registra identidad/ingreso/cese y luego una regla salarial con vigencia. Las tarifas
+   son individuales. Meseros: por hora (6.25 inicial); ayudantes y cajeros: por turno (50/50 inicial),
+   incluidos ayudantes ocasionales. Los datos previos se conservan; el nuevo motor no utiliza sueldo/24
+   para definir tarifas por turno: edita directamente mañana y noche.
+3. **Caso diario:** configura modalidad por día, importe 80 y distribución mañana 57.5%. Si se programan
+   dos turnos paga 46/34 según asistencia; si hay uno solo, paga 80. No hay comprobaciones por nombre.
+4. **Mensual:** configura sueldo 3,000 y descuento mañana 57%. La referencia de descuento es sueldo/30;
+   con dos turnos descuenta 57/43 y con uno solo 100 por falta. La base del periodo se calcula sumando
+   sueldo vigente dividido por días del mes de cada fecha, entre ingreso y cese. No es una fórmula legal;
+   los parámetros y el tratamiento contractual deben ser revisados por la administración.
+5. **Horarios:** elige Local o trabajador, semana o fecha específica, horas y vigencias. Viernes mañana
+   y sábado noche por defecto. Para descanso por fecha crea una excepción personal con ambos turnos no
+   programados; para que venga ese día guarda una excepción con el turno adicional. Cierres y feriados
+   del local se registran como excepción local y no generan descuentos.
+6. **Asistencia:** selecciona fecha; aparecen programados. Registra cada turno por estado. Solo meseros
+   necesitan entrada/salida completas y pausa. HH:mm y cruces de medianoche. Pendiente nunca es falta;
+   los ocasionales sin programación no generan falta. El botón Agregar ocasional permite crear una persona
+   y su programación para esa fecha directamente.
+7. **Extras:** configura jornada ordinaria diaria/semanal y revisa/aprueba el sobretiempo de meseros.
+   Se añade solo la sobretasa (25%/35% inicial), pues la tarifa base ya paga todas las horas. Sin jornada
+   configurada queda pendiente. Otros trabajadores usan conceptos manuales autorizados.
+8. **Planillas:** periodo inicial 14–13, filtros, dashboard, borrador/revisión/cierre y Excel. Cierre calculado
+   en servidor con snapshot, revisión contra cambios concurrentes y bloqueo SQL de modificaciones.
+   Para cerrar con pendientes se requiere confirmación explícita; faltas de tarifa bloquean el cierre.
+9. **Pagos:** registra adelantos/parciales/liquidaciones, método, operación y nota. La fecha de entrega
+   puede ser posterior al periodo/cierre. El saldo se calcula con movimientos vigentes una sola vez;
+   las reversiones quedan auditadas. Pagos anteriores de `payroll_transactions` también se concilian
+   con el saldo para el mismo trabajador/periodo y se muestran como historial.
+
+La migración no borra asistencia ni cierres previos: las marcaciones anteriores permanecen en Reportes,
+sin reinterpretarse automáticamente como asistencia confirmada del nuevo motor. Los cierres del módulo
+anterior se consultan conservando sus importes originales. Evita cerrar periodos antiguos con registros
+pendientes sin revisarlos. La apertura local y cierres existentes se copian como versiones/excepciones.
+
+RLS niega acceso de navegador a las tablas del nuevo motor. Las operaciones usan sesión/admin existentes,
+validación de mismo origen, RPC auditados y service_role únicamente en servidor.
+
+Pruebas: `pnpm test` ejecuta el motor y la migración 006 en PostgreSQL embebido PGlite. Verifica integridad,
+permisos de roles, duplicados, revisión de cierre, inmutabilidad, pagos posteriores y reversión.
+Esto no ejecuta migraciones en Supabase remoto ni sustituye la validación del despliegue con sesión real.
+
+## 7. Probar localmente
 
 ```powershell
 pnpm install
@@ -169,7 +228,7 @@ pnpm exec astro check
 pnpm build
 ```
 
-## 7. Configurar Vercel
+## 8. Configurar Vercel
 
 En **Vercel → Project → Settings → Environment Variables**, agrega las tres
 variables anteriores. Marca Production y Preview si quieres probar ambas; la

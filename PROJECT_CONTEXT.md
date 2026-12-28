@@ -25,6 +25,14 @@ Este documento resume la arquitectura y los flujos principales para que una IA o
 | `supabase/migrations/` | Esquema, funciones SQL, políticas y auditoría. Aplicación manual. |
 | `supabase/README.md` | Pasos operativos de configuración de Supabase, Vercel y administración. |
 | `src/pages/api/admin/shifts.ts` | Registro manual de turnos por el administrador. |
+| `src/pages/admin/planillas.astro` | Entrada SSR de Personal y Planillas; reutiliza AdminShell y PersonnelModule. |
+| `src/pages/api/admin/payroll.ts` | API del módulo anterior conservada por compatibilidad; la interfaz actual usa personnel.ts. |
+| `src/pages/api/admin/personnel.ts` | API actual de personal, horarios, asistencia, motor de planillas y pagos. |
+| `src/lib/payroll/engine.ts` | Motor compartido de cálculo decimal y programación. |
+| `supabase/migrations/202612280001_payroll_module.sql` | Esquema aditivo y funciones auditadas del módulo Planillas y pagos. |
+| `supabase/migrations/202612280003_payroll_schedule_and_editable_rules.sql` | Horario semanal del local, reglas de pago editables y excepciones de cierre. |
+| `supabase/migrations/202612280004_daily_pay_rate.sql` | Tarifa diaria configurable para trabajadores pagados por día. |
+| `supabase/migrations/202612280005_calendar_day_status_optional_note.sql` | Estados diarios del calendario con descanso por fecha y nota opcional de falta. |
 
 ## Carta del QR y sus versiones
 
@@ -129,6 +137,13 @@ Las migraciones se ejecutan **manualmente** en Supabase SQL Editor y en orden:
 14. `202612140011_schedule_and_attendance_start.sql`: agrega `day_off_weekdays` por empleado (RPC `admin_set_employee_day_off`), la tabla de una fila `attendance_settings` con `tracking_start` (RPC `admin_set_attendance_tracking_start`) y sus auditorías.
 15. `202612140012_manual_shifts_remove_kiosk.sql`: elimina dispositivos, PIN y funciones del kiosco; agrega `admin_manual` y el RPC `admin_create_attendance` para registrar turnos manualmente; recrea `admin_create_employee`/`admin_update_employee` sin PIN.
 16. `202612140013_shift_window_and_fault_days.sql`: fija la ventana de turnos de 07:00 a 01:00 del día siguiente para crear y corregir, permite múltiples turnos por día, convierte `day_off` histórico a `absence` y simplifica `attendance_day_status` a faltas con nota opcional.
+17. `202612140014_open_manual_shifts.sql`: permite registrar turnos manuales abiertos y agregar la salida después.
+18. `202612280001_payroll_module.sql`: agrega, sin borrar ni alterar las tablas históricas, configuración de turno/modalidad/sueldo por trabajador, marcas por fecha y turno, movimientos monetarios, feriados, cierres con snapshot y una función para horas de meseros que pueden cruzar medianoche.
+19. `202612280002_payroll_worker_types_and_hourly_roles.sql`: agrega tipo fijo/ocasional, aplica las reglas de pago por cargo y permite registrar horas de ayudantes ocasionales con marcaciones separadas.
+20. `202612280003_payroll_schedule_and_editable_rules.sql`: agrega la programación operativa semanal y permite elegir sueldo y modalidad para trabajadores no horarios.
+21. `202612280004_daily_pay_rate.sql`: agrega la modalidad de pago diario con tarifa configurable por trabajador.
+22. `202612280005_calendar_day_status_optional_note.sql`: permite descansos fecha por fecha y faltas sin exigir motivo en el calendario.
+23. `202612280006_personnel_payroll.sql`: motor actual, reglas históricas, horarios por persona/local, asistencia diaria, cierres inmutables y pagos reversibles.
 
 La aplicación y el build no ejecutan migraciones. El estado anotado en `supabase/README.md` indica que no se habían aplicado; confirmar el entorno real de Supabase antes de asumirlo o repetir una operación. El primer administrador también se crea manualmente en Auth y luego se registra en `admin_users` con `supabase/bootstrap-admin.example.sql` ya completado con los datos reales.
 
@@ -167,6 +182,24 @@ Esta sección documenta el comportamiento real de asistencia para que otra IA pu
 - Las horas se muestran en hora de Lima con reloj de 24 h más indicador a. m./p. m. (p. ej. `14:54:05 PM`), usando `formatLimaClock`/`formatLimaDateTime` en `src/lib/date-time.ts`.
 - Las tablas tienen RLS y las operaciones privilegiadas se encapsulan en funciones SQL autorizadas para `service_role`.
 
+## Personal y Planillas (versión 006)
+
+- `/admin/planillas` reutiliza AdminShell, StaffLayout, Auth y los estilos existentes. `PersonnelModule.astro` y `src/scripts/personnel.ts` presentan cinco secciones: Trabajadores, Horarios, Asistencia, Planillas y Pagos y adelantos.
+- Cada sección incluye un «Manual de uso» desplegable con pasos, ejemplos y recordatorios específicos, renderizado por `src/components/PersonnelHelp.astro` sin llamadas adicionales a la base de datos.
+- API: `/api/admin/personnel`. Usa `getAdmin`, mismo origen y funciones SQL de service_role. No hay rol adicional ni establecimiento múltiple en el esquema actual.
+- Motor: `src/lib/payroll/engine.ts`, ejecutado en servidor para consultas/cierres. La interfaz también muestra estimaciones diarias, pero nunca decide el snapshot del cierre. Aritmética racional decimal con BigInt; los resultados monetarios se expresan en centavos y se redondean al determinar importes.
+- Se reutiliza `employees`, agregando DNI, cese y observaciones. `payroll_compensation_rules` guarda versiones de tarifas por empleado, no reglas por nombre. Solo meseros usan horas; ayudantes ocasionales ahora usan turnos, igual que fijos/cajeros por defecto (50 mañana / 50 noche), con tarifas editables.
+- Pago diario parametrizado: 80 por día, distribución mañana 57.5% y noche 42.5% cuando se programan ambos; un único turno programado paga 80. Mensual: descuento referencial sueldo / 30, distribuido 57% / 43%; si solo se programa uno, la falta descuenta el valor diario completo. Permisos remunerados y descansos no descuentan. Son parámetros internos, no fórmulas legales obligatorias.
+- Base mensual del periodo: suma de sueldo vigente / días calendario del respectivo mes para cada fecha entre ingreso/cese y periodo. No se paga el sueldo completo por un periodo arbitrario. Periodo administrativo inicial: 14–13; se permiten consultas parciales explícitas.
+- `payroll_schedules` unifica horario del local, horario personal y excepciones. Versiones con inicio/fin, horas de referencia y fecha específica o día semanal. Una excepción personal habilita trabajar en descanso; no cambia la semana permanente. Cierre del local tiene prioridad. Los ocasionales no necesitan semana fija.
+- `payroll_shift_records`: una fila por trabajador/fecha laboral/turno; upsert auditable. Estados pending/attended/absence/paid_leave/unpaid_leave/rest/holiday/unscheduled. Pendiente **nunca** se convierte en falta. Horas HH:mm, pausas no remuneradas y salida al día siguiente; sin pares incompletos confirmados. No se paga el intervalo entre turnos.
+- Extras solo para hourly: acumula minutos diarios y semanales, descuenta las horas ya identificadas como extra diaria del acumulado ordinario semanal para evitar duplicación; aplica sobretasa 25%/35% sin repetir la tarifa base. Hasta configurar jornada diaria/semanal o aprobar el sobretiempo, queda pendiente de revisión. `payroll_concepts` agrega conceptos manuales autorizados, incluidas extras de no horarios.
+- `payroll_runs`: borrador/en revisión/cerrada. Cierre con snapshot inmutable (trigger SQL), reglas utilizadas y versión del motor; requiere confirmación explícita si quedan asistencias/extras pendientes y rechaza reglas faltantes. Lock transaccional y revisión global evitan cierres con datos concurrentemente modificados.
+- `payroll_cash_movements`: adelanto/parcial/liquidación, efectivo/Yape/transferencia, operación, fecha real independiente del periodo. Clave de idempotencia y reversión auditada. Los pagos posteriores actualizan saldo sin cambiar snapshot. Los movimientos monetarios anteriores de `payroll_transactions` también se descuentan una vez para su mismo empleado/periodo.
+- Datos antiguos: no se borran `attendance`, `payroll_day_entries`, `payments` ni cierres previos. Las marcaciones antiguas siguen en Reportes y no se reinterpretan automáticamente como asistencia confirmada del nuevo motor. Los cierres previos y movimientos se consultan en secciones de historial; las versiones del horario local y cierres puntuales se copian al esquema nuevo en 006.
+- Migración manual `202612280006_personnel_payroll.sql`, después de 001–005 de Planillas. Tablas nuevas RLS sin acceso anon/authenticated; se prueban con PostgreSQL embebido PGlite y no se aplican automáticamente al Supabase remoto.
+- Pruebas: `pnpm test`, `pnpm check`, `pnpm build`. PGlite cubre integridad SQL/RLS, duplicados, revisión concurrente, cierres inmutables y pagos/reversiones; no reemplaza una prueba de despliegue remoto ni de navegador.
+
 ## Desarrollo y comprobaciones
 
 Node requerido: `>=22.23.4`; gestor usado en el proyecto: pnpm.
@@ -174,6 +207,7 @@ Node requerido: `>=22.23.4`; gestor usado en el proyecto: pnpm.
 ```sh
 pnpm install
 astro dev --background
+pnpm test
 pnpm check
 pnpm build
 ```
