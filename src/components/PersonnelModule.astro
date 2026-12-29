@@ -1,74 +1,192 @@
 ---
-import PersonnelHelp from './PersonnelHelp.astro';
-const weekdays=['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
 ---
-<section id="personnel" class="personnel">
-  <nav class="tabs" aria-label="Personal y Planillas">
-    <button data-tab="attendance" class="selected">Asistencia</button><button data-tab="employees">Trabajadores</button><button data-tab="schedules">Horarios</button><button data-tab="payroll">Planillas</button><button data-tab="payments">Pagos y adelantos</button>
+
+<section id="personnel" class="simple-payroll">
+  <header class="simple-header">
+    <div><p class="eyebrow">OKRE · ADMINISTRACIÓN</p><h1>Planilla del personal</h1><p>Asistencia, pagos y resumen del periodo, en un solo lugar.</p></div>
+    <div class="period-controls"><label>Desde<input id="period-from" type="date" /></label><label>Hasta<input id="period-to" type="date" /></label><button id="reload" type="button">Actualizar</button></div>
+  </header>
+  <p id="personnel-message" class="notice" role="status" aria-live="polite">Cargando…</p>
+
+  <details class="quick-manual">
+    <summary>Manual rápido · cómo usar la planilla</summary>
+    <div class="manual-steps">
+      <p><b>1. Personal:</b> registra trabajador, ingreso, modalidad y tarifa.</p>
+      <p><b>2. Asistencia:</b> elige la fecha, marca mañana/noche y selecciona Asistió, Falta o Pendiente. Solo por hora pide entrada y salida.</p>
+      <p><b>3. Pagos:</b> busca y elige al trabajador; registra adelanto o pago.</p>
+      <p><b>4. Resumen:</b> consulta el periodo 14–13 para ver lo generado, descontado, pagado y el saldo. No necesitas descargar Excel.</p>
+    </div>
+  </details>
+
+  <nav class="simple-tabs" aria-label="Planilla">
+    <button data-tab="attendance" class="selected">Asistencia</button>
+    <button data-tab="employees">Personal</button>
+    <button data-tab="payments">Pagos</button>
+    <button data-tab="payroll">Resumen</button>
   </nav>
-  <p id="personnel-message" role="status" aria-live="polite"></p>
-  <div class="toolbar"><label>Periodo desde<input id="period-from" type="date" /></label><label>Hasta<input id="period-to" type="date" /></label><button id="reload">Consultar periodo</button><label>Trabajador<select id="filter-employee"><option value="">Todos</option></select></label><label>Cargo<input id="filter-role" placeholder="Todos" /></label></div>
-  <section data-panel="attendance">
-    <header><div><h2>Asistencia diaria</h2><p>Solo los meseros registran horas. Pendiente nunca significa falta.</p></div><label>Fecha<input id="attendance-date" type="date" /></label></header>
-    <PersonnelHelp section="attendance" />
-    <div class="toolbar"><button id="previous-day">← Día</button><button id="next-day">Día →</button><button id="add-occasional">Agregar ocasional / turno adicional</button></div>
-    <p id="day-total"></p><div id="attendance-list" class="attendance-list"></div>
-    <dialog id="occasional-dialog"><form id="occasional-form" class="form-grid"><h3>Agregar trabajador para esta fecha</h3><label>Trabajador existente<select name="employee_id" class="employee-select" data-local="true"></select></label><label>O crear nuevo: nombre<input name="new_name" maxlength="120" /></label><label>Cargo del nuevo<select name="role"><option>Mesero</option><option>Ayudante de cocina</option><option>Cajero</option></select></label><label>Programar<select name="shifts"><option value="both">Ambos turnos</option><option value="morning">Mañana</option><option value="night">Noche</option></select></label><button>Agregar a asistencia</button><button type="button" id="cancel-occasional">Cancelar</button></form></dialog>
+
+  <section data-panel="attendance" class="simple-panel">
+    <div class="panel-heading"><div><p class="eyebrow">REGISTRO DIARIO</p><h2>Asistencia</h2><p id="selected-date-label" class="selected-date-label"></p><p>Elige un día para ver y editar la asistencia de esa fecha.</p></div><label class="date-picker">Consultar fecha<input id="attendance-date" type="date" /></label></div>
+    <div class="day-navigation"><button type="button" id="previous-day" aria-label="Día anterior">← Día anterior</button><button type="button" id="next-day" aria-label="Día siguiente">Día siguiente →</button><span id="day-total" class="day-total"></span></div>
+    <label class="search-field">Buscar trabajador<input id="attendance-search" type="search" placeholder="Escribe un nombre"></label>
+    <details class="closure-details"><summary>Cierre del local para esta fecha</summary><p>Desmarca los turnos que el local no abrirá. Los cierres normales de viernes noche y sábado mañana ya se aplican.</p><form id="local-closure-form" class="closure-form"><label><input name="morning" type="checkbox"> Mañana abierta</label><label><input name="night" type="checkbox"> Noche abierta</label><label class="closure-note">Motivo<input name="reason" maxlength="1000" placeholder="Ej.: feriado o mantenimiento"></label><button>Guardar cierre de esta fecha</button></form></details>
+    <div id="attendance-list" class="attendance-list"></div>
   </section>
-  <section data-panel="employees" hidden>
-    <h2>Trabajadores</h2><p>Selecciona Editar en el directorio. Las tarifas se guardan como versiones con vigencia.</p>
-    <PersonnelHelp section="employees" />
-    <form id="employee-form" class="form-grid">
-      <input name="id" type="hidden" /><label>Nombres y apellidos<input name="full_name" maxlength="120" required /></label><label>Cargo<select name="role"><option>Mesero</option><option>Ayudante de cocina</option><option>Cajero</option><option>Cocinero</option><option>Otros</option></select></label><label>Tipo<select name="employment_type"><option value="fixed">Fijo</option><option value="occasional">Ocasional</option></select></label><label>DNI opcional<input name="dni" maxlength="20" /></label><label>Ingreso<input name="hired_on" type="date" required /></label><label>Cese<input name="ceased_on" type="date" /></label><label>Estado<select name="active"><option value="true">Activo</option><option value="false">Inactivo</option></select></label><label>Observaciones<input name="notes" maxlength="1000" /></label><button>Guardar trabajador</button><button id="new-employee" type="button" class="light">Nuevo trabajador</button>
+
+  <section data-panel="employees" class="simple-panel" hidden>
+    <div class="panel-heading"><div><p class="eyebrow">DATOS Y REMUNERACIÓN</p><h2>Personal</h2><p>La fecha de ingreso determina desde cuándo se calcula su planilla.</p></div></div>
+    <label class="search-field">Buscar trabajador<input id="employee-search" type="search" placeholder="Nombre o cargo"></label>
+    <form id="employee-form" class="simple-form employee-form">
+      <input name="id" type="hidden"><input name="employment_type" type="hidden" value="fixed"><input name="ceased_on" type="hidden"><input name="dni" type="hidden"><input name="notes" type="hidden">
+      <label>Nombre del trabajador<input name="full_name" maxlength="120" required placeholder="Nombres y apellidos"></label>
+      <label>Cargo<input name="role" maxlength="80" required placeholder="Ej.: Mesero"></label>
+      <label>Fecha de ingreso<input name="hired_on" type="date" required></label>
+      <label>Modalidad<select name="mode"><option value="hourly">Por hora</option><option value="turn">Por turno</option><option value="daily">Por día</option><option value="monthly">Mensual</option></select></label>
+      <label><span id="rate-label">Tarifa por hora (S/)</span><input name="amount" type="number" min="0" step="0.01" required></label>
+      <label>Estado<select name="active"><option value="true">Activo</option><option value="false">Inactivo</option></select></label>
+      <div class="form-actions"><button id="save-employee">Guardar trabajador</button><button id="new-employee" type="button" class="secondary">Nuevo</button></div>
     </form>
-    <h3>Remuneración por trabajador</h3>
-    <form id="rule-form" class="form-grid">
-      <label>Trabajador<select name="employee_id" class="employee-select" required></select></label><label>Vigente desde<input name="effective_from" type="date" required /></label><label>Modalidad<select name="mode"><option value="hourly">Por hora (mesero)</option><option value="turn">Por turno</option><option value="daily">Por día</option><option value="monthly">Mensual</option></select></label>
-      <label>Tarifa hora S/<input name="hourly_rate" type="number" min="0" step="0.0001" value="6.25" required /></label><label>Turno mañana S/<input name="morning_rate" type="number" min="0" step="0.01" value="50" required /></label><label>Turno noche S/<input name="night_rate" type="number" min="0" step="0.01" value="50" required /></label><label>Pago diario S/<input name="daily_rate" type="number" min="0" step="0.01" value="80" required /></label><label>Sueldo mensual S/<input name="monthly_salary" type="number" min="0" step="0.01" value="3000" required /></label>
-      <label>Distribución diaria mañana %<input name="daily_morning" type="number" min="0" max="100" step="0.001" value="57.5" required /></label><label>Descuento mensual mañana %<input name="monthly_morning" type="number" min="0" max="100" step="0.001" value="57" required /></label>
-      <label>Jornada diaria ordinaria (horas)<input name="ordinary_daily" type="number" min="0.01" max="24" step="0.01" placeholder="Pendiente de configurar" /></label><label>Jornada semanal ordinaria (horas)<input name="ordinary_weekly" type="number" min="0.01" max="168" step="0.01" placeholder="Pendiente de configurar" /></label><label>Primeras 2 horas extras %<input name="ot_first" type="number" min="0" step="0.01" value="25" required /></label><label>Siguientes horas extras %<input name="ot_next" type="number" min="0" step="0.01" value="35" required /></label><button>Guardar nueva vigencia</button>
+    <div id="employee-list" class="employee-list"></div>
+  </section>
+
+  <section data-panel="payments" class="simple-panel" hidden>
+    <div class="panel-heading"><div><p class="eyebrow">MOVIMIENTOS DEL PERIODO</p><h2>Pagos y adelantos</h2><p>Elige al trabajador y registra el monto entregado.</p></div></div>
+    <form id="payment-form" class="simple-form payment-form">
+      <label class="wide-field">Buscar trabajador<input id="payment-search" type="search" placeholder="Escribe un nombre para filtrar la lista"></label>
+      <label>Trabajador<select name="employee_id" class="employee-select" required></select></label>
+      <label>Fecha de entrega<input name="occurred_on" type="date" required></label>
+      <label>Tipo<select name="kind"><option value="advance">Adelanto</option><option value="partial">Pago parcial</option><option value="settlement">Pago de planilla</option></select></label>
+      <label>Método<select name="method"><option value="cash">Efectivo</option><option value="yape">Yape</option><option value="transfer">Transferencia</option></select></label>
+      <label>Monto (S/)<input name="amount" type="number" min="0.01" step="0.01" required></label>
+      <label>Número de operación (opcional)<input name="operation" maxlength="120"></label>
+      <label class="wide-field">Nota (opcional)<input name="note" maxlength="1000"></label>
+      <button>Registrar pago</button>
     </form>
-    <p>La noche recibe el porcentaje restante. Referencia diaria: 80 × 57.5% = 46; noche = 34. Mensual: sueldo ÷ 30 y reparto 57% / 43%. Parámetros internos sujetos a revisión laboral.</p>
-    <div id="employee-list"></div><details><summary>Historial de tarifas</summary><div id="rule-history"></div></details>
+    <div id="payments-list" class="payment-list"></div>
   </section>
-  <section data-panel="schedules" hidden>
-    <h2>Horarios y excepciones</h2><p>Primero configura el local y después el horario personal. Una excepción por fecha tiene prioridad; no cambia la programación permanente. El local cerrado siempre excluye faltas y descuentos.</p>
-    <PersonnelHelp section="schedules" />
-    <form id="schedule-form" class="form-grid">
-      <label>Ámbito<select name="employee_id" class="employee-select" data-local="true"><option value="">Local completo</option></select></label><label>Tipo<select name="type"><option value="weekly">Semanal</option><option value="exception">Excepción por fecha</option></select></label><label>Día de semana<select name="weekday">{weekdays.map((day,i)=><option value={i}>{day}</option>)}</select></label><label>Fecha excepción<input name="work_date" type="date" /></label><label>Vigente desde<input name="effective_from" type="date" required /></label><label>Vigente hasta (opcional)<input name="effective_to" type="date" /></label><label>Mañana<select name="morning"><option value="true">Programado / abierto</option><option value="false">No programado / cerrado</option></select></label><label>Noche<select name="night"><option value="true">Programado / abierto</option><option value="false">No programado / cerrado</option></select></label><label>Descanso remunerado<select name="paid_rest"><option value="false">No</option><option value="true">Sí (ambos turnos libres)</option></select></label><label>Inicio mañana<input name="morning_in" type="time" value="08:00" required /></label><label>Fin mañana<input name="morning_out" type="time" value="16:00" required /></label><label>Inicio noche<input name="night_in" type="time" value="18:00" required /></label><label>Fin noche<input name="night_out" type="time" value="00:00" required /></label><label>Motivo / cambio / permiso<input name="reason" maxlength="1000" /></label><button>Guardar programación</button>
-    </form><div id="schedule-history"></div>
+
+  <section data-panel="payroll" class="simple-panel" hidden>
+    <div class="panel-heading"><div><p class="eyebrow">PERIODO 14–13</p><h2>Resumen de planilla</h2><p>Montos calculados con la asistencia y las tarifas del personal.</p></div><button id="export" type="button" class="secondary">Descargar Excel</button></div>
+    <label class="search-field">Buscar trabajador<input id="summary-search" type="search" placeholder="Nombre o cargo"></label>
+    <div id="dashboard" class="summary-cards"></div>
+    <div class="table-wrap"><table><thead><tr><th>Trabajador</th><th>Modalidad</th><th>Horas</th><th>Turnos</th><th>Mensual (S/)</th><th>Asistencia (S/)</th><th>Descuento (S/)</th><th>Total (S/)</th><th>Pagado (S/)</th><th>Saldo (S/)</th></tr></thead><tbody id="payroll-rows"></tbody></table></div>
+    <section class="attendance-query">
+      <div class="panel-heading"><div><p class="eyebrow">CONSULTA DETALLADA</p><h2>Asistencias por trabajador</h2><p>Elige una persona y un rango para ver qué turnos asistió y cuántas horas hizo.</p></div></div>
+      <form id="attendance-detail-form" class="detail-filter">
+        <label>Buscar trabajador<input id="detail-search" type="search" placeholder="Nombre o cargo"></label>
+        <label>Trabajador<select id="detail-employee" name="employee_id" required><option value="">Busca o selecciona trabajador</option></select></label>
+        <label>Desde<input id="detail-from" name="from" type="date" required></label>
+        <label>Hasta<input id="detail-to" name="to" type="date" required></label>
+        <button>Consultar asistencias</button>
+      </form>
+      <p id="attendance-detail-summary" class="detail-summary">Elige trabajador y fechas para mostrar el detalle.</p>
+      <div class="table-wrap"><table class="detail-table"><thead><tr><th>Fecha</th><th>Mañana</th><th>Noche</th><th>Horas</th><th>Turnos asistidos</th></tr></thead><tbody id="attendance-detail-rows"><tr><td colspan="5">Selecciona un rango de fechas.</td></tr></tbody></table></div>
+    </section>
+    <details class="history-details"><summary>Planillas cerradas anteriores</summary><div id="run-history"></div></details>
   </section>
-  <section data-panel="payroll" hidden>
-    <h2>Planillas del periodo</h2><p>El sueldo mensual se prorratea por los días de cada mes calendario dentro del periodo. Pendientes no descuentan. Un cierre conserva las reglas e importes originales.</p>
-    <PersonnelHelp section="payroll" />
-    <div id="dashboard" class="cards"></div><div id="breakdowns"></div>
-    <div class="toolbar"><button id="save-draft">Guardar borrador</button><button id="save-review">En revisión</button><button id="close-run">Cerrar planilla</button><button id="export">Exportar Excel</button><span id="run-state"></span></div>
-    <div class="table-wrap"><table><thead><tr><th>Trabajador</th><th>Días / turnos / horas</th><th>Base</th><th>Extras</th><th>Adicionales</th><th>Descuentos</th><th>Total</th><th>Adelantos</th><th>Pagado total</th><th>Saldo</th><th>Estado</th></tr></thead><tbody id="payroll-rows"></tbody></table></div>
-    <h3>Conceptos manuales autorizados</h3><form id="concept-form" class="form-grid"><label>Trabajador<select name="employee_id" class="employee-select" required></select></label><label>Fecha<input name="work_date" type="date" required /></label><label>Concepto<select name="kind"><option value="addition">Adicional remunerativo</option><option value="deduction">Descuento</option><option value="manual_overtime">Sobretiempo manual autorizado</option></select></label><label>Monto S/<input name="amount" type="number" min="0.01" step="0.01" required /></label><label>Motivo y autorización<input name="note" required minlength="3" maxlength="1000" /></label><button>Registrar concepto</button></form><div id="concept-list"></div>
-    <h3>Historial de planillas</h3><div id="run-history"></div><details><summary>Cierres del módulo anterior (consulta histórica)</summary><p>Los cierres anteriores conservan sus fórmulas originales. Para registros anteriores a la nueva asistencia, consulta también Reportes.</p><div id="legacy-history"></div></details>
-  </section>
-  <section data-panel="payments" hidden>
-    <h2>Pagos y adelantos</h2><p>Los movimientos afectan el saldo una sola vez. Puedes pagar después del cierre y revertir con motivo.</p>
-    <PersonnelHelp section="payments" />
-    <form id="payment-form" class="form-grid"><label>Trabajador<select name="employee_id" class="employee-select" required></select></label><label>Fecha de entrega<input name="occurred_on" type="date" required /></label><label>Tipo<select name="kind"><option value="advance">Adelanto</option><option value="partial">Pago parcial</option><option value="settlement">Pago de planilla</option></select></label><label>Método<select name="method"><option value="cash">Efectivo</option><option value="yape">Yape</option><option value="transfer">Transferencia</option></select></label><label>Monto S/<input name="amount" type="number" min="0.01" step="0.01" required /></label><label>Número de operación<input name="operation" maxlength="120" /></label><label>Observaciones<input name="note" maxlength="1000" /></label><button>Registrar movimiento en periodo seleccionado</button></form><div id="payments-list"></div><details><summary>Movimientos del módulo anterior (consulta histórica)</summary><p>Se conservan como historial separado. Revisa estos movimientos antes de liquidar un periodo anterior con el nuevo motor.</p><div id="legacy-payments"></div></details>
-  </section>
+  <dialog id="save-modal" class="save-modal" aria-labelledby="save-modal-title">
+    <div class="save-modal-icon" aria-hidden="true">✓</div>
+    <h2 id="save-modal-title">Guardado correctamente</h2>
+    <p id="save-modal-message">Los cambios ya están guardados.</p>
+    <button id="save-modal-close" type="button">Entendido</button>
+  </dialog>
 </section>
+
 <script>
   import '../scripts/personnel';
 </script>
+
 <style is:global>
-  .personnel { color:#422d22; }.personnel [hidden] { display:none!important; }
-  .personnel dialog { width:min(650px,95vw);max-height:90dvh;overflow-y:auto;border-radius:1rem;padding:1rem;background:#fffdfb;margin:auto; }.personnel dialog::backdrop { background:#0008; }
-  .personnel .tabs,.personnel .toolbar { display:flex;flex-wrap:wrap;align-items:end;gap:.65rem;margin-bottom:1rem; }
-  .personnel section[data-panel] { background:#fffdfb;border:1px solid #87362022;border-radius:1.4rem;padding:1.2rem; }
-  .personnel h2 { font-family:var(--font-display);font-size:1.4rem;color:#873620;margin-bottom:.4rem; }.personnel h3 { font-weight:700;margin:1.4rem 0 .6rem; }
-  .personnel p { font-size:.85rem;line-height:1.6;margin:.5rem 0 1rem; }.personnel label { display:grid;gap:.35rem;font-size:.78rem;font-weight:600;min-width:0; }
-  .personnel input,.personnel select { background:white;border:1px solid #c8bdb4;border-radius:.65rem;padding:.6rem;width:100%;min-width:0;min-height:2.65rem;color:#352920; }
-  .personnel input:focus,.personnel select:focus { outline:2px solid #87362055; }.personnel button { border-radius:.7rem;min-height:2.65rem;padding:.6rem .85rem;background:#873620;color:white;font-size:.8rem;font-weight:700;cursor:pointer; }
-  .personnel button.light,.personnel .tabs button { background:#fff8ef;color:#873620;border:1px solid #87362033; }.personnel .tabs button.selected { background:#873620;color:white; }
-  .personnel button:disabled { opacity:.45;cursor:wait; }.personnel .form-grid { display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:.8rem;background:#f8f3ed;padding:1rem;border-radius:1rem;margin:1rem 0;align-items:end; }
-  .personnel .cards { display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:.7rem;margin:1rem 0; }.personnel .cards article { padding:1rem;background:#f5eee5;border-radius:.9rem; }.personnel .cards strong { display:block;font-size:1.3rem;margin-top:.4rem; }
-  .personnel .table-wrap { overflow-x:auto; }.personnel table { width:100%;border-collapse:collapse;font-size:.78rem; }.personnel th,.personnel td { padding:.65rem;border-bottom:1px solid #e5dbd1;text-align:left; }.personnel th { background:#f5eee5; }
-  .personnel header,.personnel .item { display:flex;flex-wrap:wrap;gap:1rem;justify-content:space-between;align-items:center; }.personnel .item { padding:.85rem;border-bottom:1px solid #e6ddd3; }.personnel small { display:block;color:#736357; }.personnel .attendance-card { border:1px solid #dacfc3;border-radius:1rem;padding:1rem;margin:.8rem 0; }.personnel .shift-grid { display:grid;grid-template-columns:1fr 1fr;gap:.8rem; }.personnel .shift-box { padding:.8rem;background:#f8f3ed;border-radius:.8rem; }.personnel .shift-box.closed { opacity:.65; }.personnel .shift-box label { margin:.45rem 0; }.personnel .shift-box h3 { margin:0 0 .6rem; }.personnel #personnel-message { padding:.7rem;background:#fff5d9;border-radius:.7rem;min-height:2.5rem; }.personnel #personnel-message.error { background:#fee2e2;color:#991b1b; }.personnel details { margin:.8rem 0; }.personnel summary { cursor:pointer;font-weight:700; }
-  @media(max-width:600px){.personnel .shift-grid{grid-template-columns:1fr}.personnel section[data-panel]{padding:.8rem}.personnel .toolbar label{flex:1 1 130px}}
+  .simple-payroll { --ink:#30251f; --muted:#74665d; --line:#e8ded5; --paper:#fffdfa; --soft:#f7f2ec; --brand:#873620; color:var(--ink); }
+  .simple-payroll [hidden] { display:none!important; }
+  .simple-payroll .simple-header { display:flex; justify-content:space-between; align-items:end; gap:1.5rem; margin-bottom:1rem; }
+  .simple-payroll h1 { margin:.2rem 0; color:var(--brand); font-family:var(--font-display); font-size:1.8rem; font-weight:700; }
+  .simple-payroll h2 { margin:.1rem 0; color:var(--brand); font-family:var(--font-display); font-size:1.35rem; font-weight:700; }
+  .simple-payroll p { margin:.3rem 0; color:var(--muted); font-size:.84rem; line-height:1.45; }
+  .simple-payroll .eyebrow { color:var(--brand); font-size:.65rem; font-weight:800; letter-spacing:.14em; }
+  .simple-payroll .period-controls { display:flex; align-items:end; gap:.5rem; }
+  .simple-payroll label { display:grid; gap:.3rem; color:#51433a; font-size:.76rem; font-weight:700; }
+  .simple-payroll input,.simple-payroll select { min-width:0; min-height:2.65rem; width:100%; border:1px solid #d9cec4; border-radius:.65rem; background:white; padding:.55rem .65rem; color:var(--ink); font:inherit; font-size:.86rem; }
+  .simple-payroll input:focus,.simple-payroll select:focus { border-color:var(--brand); outline:2px solid #87362022; }
+  .simple-payroll button { min-height:2.65rem; border:1px solid var(--brand); border-radius:.7rem; background:var(--brand); padding:.55rem .9rem; color:white; font-size:.8rem; font-weight:750; cursor:pointer; }
+  .simple-payroll button.secondary { border-color:#87362033; background:white; color:var(--brand); }
+  .simple-payroll button:disabled { opacity:.55; cursor:not-allowed; }
+  .simple-payroll .notice { min-height:2.35rem; margin:.7rem 0; border-radius:.7rem; background:#f7f2ec; padding:.55rem .75rem; color:var(--muted); }
+  .simple-payroll .notice.error { background:#fff0ed; color:#9d2d1b; }
+  .simple-payroll .quick-manual { margin:.5rem 0 1rem; border:1px solid #eadbce; border-radius:.8rem; background:#fcf7f1; padding:.7rem .9rem; }
+  .simple-payroll .quick-manual summary { color:#51433a; }
+  .simple-payroll .manual-steps { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.25rem 1rem; margin-top:.55rem; }
+  .simple-payroll .manual-steps p { margin:.15rem 0; font-size:.78rem; }
+  .simple-payroll .simple-tabs { display:flex; gap:.35rem; border-bottom:1px solid var(--line); margin-bottom:1rem; padding-bottom:.4rem; }
+  .simple-payroll .simple-tabs button { min-height:2.45rem; border-color:transparent; background:transparent; color:var(--muted); }
+  .simple-payroll .simple-tabs button.selected { border-color:#87362022; background:#f8eee8; color:var(--brand); }
+  .simple-payroll .simple-panel { min-width:0; border:1px solid var(--line); border-radius:1rem; background:var(--paper); padding:1.1rem; }
+  .simple-payroll .panel-heading { display:flex; justify-content:space-between; align-items:end; gap:1rem; margin-bottom:1rem; }
+  .simple-payroll .date-picker { min-width:10rem; }
+  .simple-payroll .selected-date-label { margin:.25rem 0; color:#43352d; font-size:1rem; font-weight:750; text-transform:capitalize; }
+  .simple-payroll .search-field { max-width:24rem; margin:.5rem 0 .85rem; }
+  .simple-payroll .day-navigation { display:flex; align-items:center; gap:.5rem; margin-bottom:.7rem; }
+  .simple-payroll .day-total { margin-left:auto; color:#615249; font-size:.8rem; font-weight:700; }
+  .simple-payroll .closure-details,.simple-payroll .history-details { margin:.7rem 0 1rem; border:1px solid var(--line); border-radius:.8rem; background:#fff; padding:.7rem .85rem; }
+  .simple-payroll summary { cursor:pointer; color:var(--brand); font-size:.84rem; font-weight:750; }
+  .simple-payroll .closure-form { display:flex; flex-wrap:wrap; align-items:end; gap:.7rem; margin-top:.7rem; }
+  .simple-payroll .closure-form label:not(.closure-note) { display:flex; align-items:center; gap:.4rem; min-height:2.5rem; }
+  .simple-payroll .closure-form input[type=checkbox] { width:1rem; min-height:1rem; accent-color:var(--brand); }
+  .simple-payroll .closure-note { min-width:12rem; flex:1; }
+  .simple-payroll .attendance-list { display:grid; gap:.7rem; }
+  .simple-payroll .attendance-card { border:1px solid var(--line); border-radius:.85rem; background:white; padding:.85rem; }
+  .simple-payroll .attendance-card-head { display:flex; justify-content:space-between; align-items:center; gap:1rem; border-bottom:1px solid var(--line); padding-bottom:.55rem; }
+  .simple-payroll .attendance-card-head strong { font-size:.96rem; }
+  .simple-payroll .attendance-card-head small { display:block; margin-top:.15rem; color:var(--muted); font-size:.72rem; }
+  .simple-payroll .attendance-card-head .amount { color:var(--brand); font-weight:800; white-space:nowrap; }
+  .simple-payroll .attendance-shifts { display:grid; grid-template-columns:1fr 1fr; gap:.6rem; margin-top:.65rem; }
+  .simple-payroll .attendance-shift { min-width:0; border:1px solid var(--line); border-radius:.7rem; background:var(--soft); padding:.65rem; }
+  .simple-payroll .attendance-shift.closed { color:var(--muted); }
+  .simple-payroll .shift-title { display:flex!important; align-items:center; gap:.45rem!important; margin-bottom:.45rem; }
+  .simple-payroll .shift-title input { width:1rem; min-height:1rem; height:1rem; padding:0; accent-color:var(--brand); }
+  .simple-payroll .shift-fields { display:grid; grid-template-columns:1fr 1fr; gap:.45rem; }
+  .simple-payroll .shift-fields label { font-size:.7rem; }
+  .simple-payroll .attendance-note { margin-top:.5rem; }
+  .simple-payroll .attendance-save { margin-top:.5rem; }
+  .simple-payroll .simple-form { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.7rem; align-items:end; border-radius:.85rem; background:var(--soft); padding:.85rem; }
+  .simple-payroll .form-actions { display:flex; gap:.45rem; }
+  .simple-payroll .form-actions button { flex:1; }
+  .simple-payroll .employee-list,.simple-payroll .payment-list { display:grid; gap:.5rem; margin-top:.8rem; }
+  .simple-payroll .employee-row,.simple-payroll .payment-row { display:flex; justify-content:space-between; align-items:center; gap:.8rem; min-width:0; border:1px solid var(--line); border-radius:.8rem; background:white; padding:.75rem .85rem; }
+  .simple-payroll .employee-main { min-width:0; }
+  .simple-payroll .employee-row strong { display:block; font-size:.94rem; }
+  .simple-payroll .employee-meta { display:flex; flex-wrap:wrap; align-items:center; gap:.35rem; margin-top:.35rem; }
+  .simple-payroll .employee-meta > span { border-radius:999px; background:#f7f2ec; padding:.22rem .48rem; color:#66564b; font-size:.68rem; line-height:1.2; }
+  .simple-payroll .employee-meta .mode-chip { background:#f7eee8; color:#79321e; font-weight:700; }
+  .simple-payroll .employee-meta .employee-state.active { background:#edf6ed; color:#27623a; }
+  .simple-payroll .employee-meta .employee-state.inactive { background:#f2eeee; color:#6f625e; }
+  .simple-payroll .employee-row small,.simple-payroll .payment-row small { display:block; margin-top:.15rem; color:var(--muted); font-size:.72rem; }
+  .simple-payroll .employee-row button,.simple-payroll .payment-row button { flex:none; }
+  .simple-payroll .attendance-card.unavailable { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:.55rem; }
+  .simple-payroll .attendance-card.unavailable > div { min-width:0; }
+  .simple-payroll .attendance-card.unavailable strong,.simple-payroll .attendance-card.unavailable small { display:block; }
+  .simple-payroll .attendance-card.unavailable small { margin-top:.2rem; color:var(--muted); font-size:.75rem; }
+  .simple-payroll .attendance-card.unavailable > span { flex:none; border-radius:999px; background:#f7f2ec; padding:.3rem .6rem; color:#66564b; font-size:.72rem; font-weight:700; }
+  .simple-payroll .wide-field { grid-column:span 2; }
+  .simple-payroll .summary-cards { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.6rem; margin:0 0 1rem; }
+  .simple-payroll .summary-card { border:1px solid var(--line); border-radius:.75rem; background:var(--soft); padding:.7rem; color:var(--muted); font-size:.72rem; }
+  .simple-payroll .summary-card strong { display:block; margin-top:.2rem; color:var(--ink); font-size:1.05rem; }
+  .simple-payroll .table-wrap { overflow:auto; }
+  .simple-payroll table { width:100%; min-width:850px; border-collapse:collapse; font-size:.75rem; }
+  .simple-payroll th,.simple-payroll td { border-bottom:1px solid var(--line); padding:.6rem .45rem; text-align:right; white-space:nowrap; }
+  .simple-payroll th { background:var(--soft); color:#55453a; font-size:.68rem; }
+  .simple-payroll th:first-child,.simple-payroll td:first-child { text-align:left; }
+  .simple-payroll td small { display:block; color:var(--muted); font-size:.68rem; }
+  .simple-payroll .attendance-query { margin-top:1.25rem; border:1px solid var(--line); border-radius:.9rem; background:#fff; padding:.9rem; }
+  .simple-payroll .detail-filter { display:grid; grid-template-columns:minmax(11rem,1fr) minmax(14rem,1.35fr) minmax(9rem,.8fr) minmax(9rem,.8fr) auto; align-items:end; gap:.6rem; margin:.7rem 0; }
+  .simple-payroll .detail-summary { border-radius:.6rem; background:var(--soft); padding:.55rem .7rem; font-weight:700; }
+  .simple-payroll .detail-table { min-width:650px; }
+  .simple-payroll .save-modal { position:fixed; inset:0; z-index:1000; width:min(25rem,calc(100vw - 2rem)); max-height:calc(100dvh - 2rem); margin:auto; border:1px solid #e8ded5; border-radius:1.2rem; padding:1.4rem; background:#fffdfa; color:#30251f; text-align:center; box-shadow:0 24px 70px #30251f33; }
+  .simple-payroll .save-modal::backdrop { background:#211a17a6; backdrop-filter:blur(3px); }
+  .simple-payroll .save-modal .save-modal-icon { display:grid; width:2.7rem; height:2.7rem; place-items:center; margin:0 auto .7rem; border-radius:50%; background:#eaf5ec; color:#27623a; font-size:1.4rem; font-weight:800; }
+  .simple-payroll .save-modal h2 { margin:.2rem 0 .45rem; font-size:1.25rem; }
+  .simple-payroll .save-modal p { margin:0 0 1rem; }
+  @media(max-width:800px) { .simple-payroll .simple-header { align-items:start; flex-direction:column; }.simple-payroll .period-controls { flex-wrap:wrap; width:100%; }.simple-payroll .period-controls label { flex:1 1 9rem; } }
+  @media(max-width:800px) { .simple-payroll .detail-filter { grid-template-columns:1fr 1fr; }.simple-payroll .detail-filter label:first-child { grid-column:span 2; } }
+  @media(max-width:600px) { .simple-payroll .simple-panel { padding:.75rem; }.simple-payroll .panel-heading { align-items:start; flex-direction:column; }.simple-payroll .manual-steps { grid-template-columns:1fr; }.simple-payroll .attendance-shifts { grid-template-columns:1fr; }.simple-payroll .simple-form { grid-template-columns:1fr; }.simple-payroll .wide-field { grid-column:auto; }.simple-payroll .summary-cards { grid-template-columns:1fr 1fr; }.simple-payroll .simple-tabs { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); }.simple-payroll .simple-tabs button { padding:.45rem .2rem; font-size:.72rem; }.simple-payroll .day-total { width:100%; margin-left:0; line-height:1.5; }.simple-payroll .day-navigation { flex-wrap:wrap; }.simple-payroll .employee-row,.simple-payroll .payment-row { align-items:flex-start; }.simple-payroll .employee-row button { margin-top:.1rem; }.simple-payroll .attendance-card.unavailable > span { margin-left:auto; }.simple-payroll .attendance-query { padding:.7rem; }.simple-payroll .detail-filter { grid-template-columns:1fr; }.simple-payroll .detail-filter label:first-child { grid-column:auto; } }
 </style>

@@ -65,31 +65,26 @@ export function daily(input:Input,employee:Employee,date:string){
 }
 export function calculate(input:Input,from:string,to:string){
   const rows=input.employees.filter(e=>e.hired_on<=to&&(!e.ceased_on||e.ceased_on>=from)).map(employee=>{
-    const days=dates(from,to).map(date=>daily(input,employee,date));let monthly=D(0);let overtime=0,otPending=0,otMinutes=0;
-    const weekly=new Map<string,number>();
-    // Load preceding days of the first week so weekly thresholds do not reset at payroll boundaries.
-    for(const date of dates(sunday(from),addDays(from,-1))){const day=daily(input,employee,date);const ordinary=day.rule?.ordinary_daily;weekly.set(sunday(date),(weekly.get(sunday(date))??0)+(ordinary===null||ordinary===undefined?day.workedMinutes:Math.min(day.workedMinutes,ordinary*60)));}
+    const days=dates(from,to).map(date=>daily(input,employee,date));
+    const monthlyByRule=new Map<string,{salary:Decimal;days:number}>();
     for(const day of days){const rule=day.rule;if(!rule)continue;
       if(rule.mode==='monthly'&&day.date>=employee.hired_on&&(!employee.ceased_on||day.date<=employee.ceased_on)){
-        const d=new Date(`${day.date}T12:00:00Z`);const count=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate();monthly=monthly.add(D(rule.monthly_salary).div(D(count)));
-      }
-      if(rule.mode==='hourly'){
-        const key=sunday(day.date),before=weekly.get(key)??0;
-        if(rule.ordinary_daily===null||rule.ordinary_weekly===null){if(day.workedMinutes)otPending++;continue;}
-        const dailyExtra=Math.max(0,day.workedMinutes-rule.ordinary_daily*60);
-        const ordinaryMinutes=day.workedMinutes-dailyExtra;weekly.set(key,before+ordinaryMinutes);
-        const weeklyExtra=Math.max(0,before+ordinaryMinutes-rule.ordinary_weekly*60)-Math.max(0,before-rule.ordinary_weekly*60);
-        const extra=dailyExtra+weeklyExtra;otMinutes+=extra;
-        const premium=D(rule.hourly_rate).mul(D(Math.min(120,extra)).mul(D(rule.ot_first)).add(D(Math.max(0,extra-120)).mul(D(rule.ot_next)))).div(D(6000)).cents();
-        if(extra&&day.states.some(s=>s.row?.status==='attended'&&!s.row.ot_approved)){otPending++;}else overtime+=premium;
+        const key=rule.id??`${rule.effective_from}:${rule.monthly_salary}`;
+        const current=monthlyByRule.get(key)??{salary:D(rule.monthly_salary),days:0};
+        current.days++;monthlyByRule.set(key,current);
       }
     }
-    const base=monthly.cents()+days.reduce((n,d)=>n+d.base,0);const discounts=days.reduce((n,d)=>n+d.discount,0);
+    const monthlyBase=[...monthlyByRule.values()].reduce((sum,segment)=>{
+      const earned=segment.salary.mul(D(segment.days)).div(D(30));
+      const capped=earned.cents()>segment.salary.cents()?segment.salary:earned;
+      return sum.add(capped);
+    },D(0)).cents();
+    const attendanceBase=days.reduce((n,d)=>n+d.base,0);
+    const base=monthlyBase+attendanceBase;const discounts=days.reduce((n,d)=>n+d.discount,0);
     const concepts=input.concepts.filter(c=>c.employee_id===employee.id&&c.work_date>=from&&c.work_date<=to);
     const additions=concepts.filter(c=>c.kind==='addition').reduce((n,c)=>n+D(c.amount).cents(),0);
-    overtime+=concepts.filter(c=>c.kind==='manual_overtime').reduce((n,c)=>n+D(c.amount).cents(),0);
     const otherDiscounts=concepts.filter(c=>c.kind==='deduction').reduce((n,c)=>n+D(c.amount).cents(),0);
-    return {employee,days,base,discounts:discounts+otherDiscounts,overtime,otMinutes,otPending,additions,total:Math.max(0,base-discounts-otherDiscounts+overtime+additions),pending:days.reduce((n,d)=>n+d.pending,0),missingRules:days.filter(d=>!d.rule&&(d.schedule.morning||d.schedule.night)).length,workedDays:days.filter(d=>d.workedDay).length,workedTurns:days.reduce((n,d)=>n+d.workedTurns,0),minutes:days.reduce((n,d)=>n+d.workedMinutes,0)};
+    return {employee,days,base,monthlyBase,attendanceBase,discounts:discounts+otherDiscounts,overtime:0,otMinutes:0,otPending:0,additions,total:Math.max(0,base-discounts-otherDiscounts+additions),pending:days.reduce((n,d)=>n+d.pending,0),missingRules:days.filter(d=>!d.rule&&(d.schedule.morning||d.schedule.night)).length,workedDays:days.filter(d=>d.workedDay).length,workedTurns:days.reduce((n,d)=>n+d.workedTurns,0),minutes:days.reduce((n,d)=>n+d.workedMinutes,0)};
   });
   return {from,to,rows,totals:{total:rows.reduce((n,r)=>n+r.total,0),discounts:rows.reduce((n,r)=>n+r.discounts,0),overtime:rows.reduce((n,r)=>n+r.overtime,0),pending:rows.reduce((n,r)=>n+r.pending,0),review:rows.reduce((n,r)=>n+r.otPending+r.missingRules,0)}};
 }

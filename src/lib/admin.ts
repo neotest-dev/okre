@@ -2,21 +2,33 @@ import type { AstroCookies } from "astro";
 import { createAuthClient, createDatabaseClient } from "./supabase";
 import { formatLimaDateTime } from "./date-time";
 
-export async function getAdmin(cookies: AstroCookies, request: Request) {
+export async function getAdmin(cookies: AstroCookies, request: Request, options: { localClaims?: boolean } = {}) {
   const auth = createAuthClient(cookies, request);
-  const { data: { user }, error } = await auth.auth.getUser();
-  if (error || !user) return null;
+  let userId: string | undefined;
+  let authError = false;
+  if (options.localClaims) {
+    // Page shells contain no private records; validate their signed token locally.
+    const { data, error } = await auth.auth.getClaims();
+    authError = Boolean(error);
+    if (!error && typeof data?.claims.sub === "string") userId = data.claims.sub;
+  } else {
+    // API routes also check live Auth state before returning or changing data.
+    const { data: { user }, error } = await auth.auth.getUser();
+    authError = Boolean(error);
+    if (!error) userId = user?.id;
+  }
+  if (authError || typeof userId !== "string" || !userId) return null;
 
   const db = createDatabaseClient();
   const { data: admin, error: adminError } = await db
     .from("admin_users")
     .select("user_id, full_name, active")
-    .eq("user_id", user.id)
+    .eq("user_id", userId)
     .eq("active", true)
     .maybeSingle();
 
   if (adminError || !admin) return null;
-  return { user, admin, db };
+  return { user: { id: userId }, admin, db };
 }
 
 export function json(data: unknown, status = 200) {

@@ -32,6 +32,7 @@ const guardarMenu = {
 
 // https://astro.build/config
 export default defineConfig({
+  prefetch: { prefetchAll: false, defaultStrategy: 'hover' },
   adapter: vercel(),
   vite: {
     ssr: { noExternal: [/^@supabase\//] },

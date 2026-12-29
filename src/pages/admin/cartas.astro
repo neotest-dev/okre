@@ -4,7 +4,7 @@ import LogoIcon from "../../components/LogoIcon.astro";
 import { getAdmin } from "../../lib/admin";
 export const prerender = false;
 Astro.response.headers.set("Cache-Control", "no-store");
-const auth = await getAdmin(Astro.cookies, Astro.request);
+const auth = await getAdmin(Astro.cookies, Astro.request, { localClaims: true });
 if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fcartas");
 ---
 
