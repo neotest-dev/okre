@@ -74,10 +74,12 @@ export function calculate(input:Input,from:string,to:string){
         current.days++;monthlyByRule.set(key,current);
       }
     }
+    // Apply the monthly cap across all versions, not separately per rule.
+    // In a 31-day cycle, distribute one monthly salary across eligible days.
+    const monthlyDays=[...monthlyByRule.values()].reduce((sum,segment)=>sum+segment.days,0);
+    const monthlyDivisor=D(Math.max(30,monthlyDays));
     const monthlyBase=[...monthlyByRule.values()].reduce((sum,segment)=>{
-      const earned=segment.salary.mul(D(segment.days)).div(D(30));
-      const capped=earned.cents()>segment.salary.cents()?segment.salary:earned;
-      return sum.add(capped);
+      return sum.add(segment.salary.mul(D(segment.days)).div(monthlyDivisor));
     },D(0)).cents();
     const attendanceBase=days.reduce((n,d)=>n+d.base,0);
     const base=monthlyBase+attendanceBase;const discounts=days.reduce((n,d)=>n+d.discount,0);

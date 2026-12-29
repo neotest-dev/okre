@@ -3,7 +3,12 @@
 
 <section id="personnel" class="simple-payroll">
   <header class="simple-header">
-    <div><p class="eyebrow">OKRE · ADMINISTRACIÓN</p><h1>Planillas</h1><p>Asistencia, pagos y resumen del periodo, en un solo lugar.</p></div>
+    <nav class="simple-tabs" aria-label="Planilla">
+      <button data-tab="attendance" class="selected"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="17" rx="2"/><path d="M8 2v4m8-4v4M8 11h8M8 15h5"/></svg><span>Asistencia</span></button>
+      <button data-tab="employees"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M3 20v-1a6 6 0 0 1 12 0v1m3-11a3 3 0 0 1 0 6m1 5v-1a5 5 0 0 0-3-4.58"/></svg><span>Personal</span></button>
+      <button data-tab="payments"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="15" rx="2"/><path d="M3 10h18m-4 5h1M7 5V3h10v2"/></svg><span>Pagos</span></button>
+      <button data-tab="payroll"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5m0 14h17"/><path d="m7 15 4-4 3 2 5-6"/></svg><span>Resumen</span></button>
+    </nav>
     <div class="header-tools"><button id="manual-open" type="button" class="manual-button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3m.1 4h.01"/></svg><span>Manual</span></button><div class="period-controls"><label>Desde<input id="period-from" type="date" /></label><label>Hasta<input id="period-to" type="date" /></label><button id="reload" type="button">Actualizar</button></div></div>
   </header>
   <p id="personnel-message" class="notice" role="status" aria-live="polite" hidden></p>
@@ -13,13 +18,6 @@
     <div class="manual-steps"><article><span>1</span><div><h3>Personal</h3><p>Registra trabajador, cargo, fecha de ingreso, modalidad y tarifa.</p></div></article><article><span>2</span><div><h3>Asistencia</h3><p>Elige fecha y marca mañana/noche. Solo la modalidad por hora pide entrada y salida.</p></div></article><article><span>3</span><div><h3>Pagos</h3><p>Busca al trabajador, selecciónalo y registra adelanto o pago.</p></div></article><article><span>4</span><div><h3>Resumen</h3><p>Consulta el periodo 14–13 o filtra asistencias por trabajador y fecha.</p></div></article></div>
     <button id="manual-done" type="button" class="manual-done">Entendido</button>
   </dialog>
-
-  <nav class="simple-tabs" aria-label="Planilla">
-    <button data-tab="attendance" class="selected"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="17" rx="2"/><path d="M8 2v4m8-4v4M8 11h8M8 15h5"/></svg><span>Asistencia</span></button>
-    <button data-tab="employees"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M3 20v-1a6 6 0 0 1 12 0v1m3-11a3 3 0 0 1 0 6m1 5v-1a5 5 0 0 0-3-4.58"/></svg><span>Personal</span></button>
-    <button data-tab="payments"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="15" rx="2"/><path d="M3 10h18m-4 5h1M7 5V3h10v2"/></svg><span>Pagos</span></button>
-    <button data-tab="payroll"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5m0 14h17"/><path d="m7 15 4-4 3 2 5-6"/></svg><span>Resumen</span></button>
-  </nav>
 
   <section data-panel="attendance" class="simple-panel">
     <div class="panel-heading"><div><p class="eyebrow">REGISTRO DIARIO</p><h2>Asistencia</h2><p id="selected-date-label" class="selected-date-label"></p><p>Elige un día para ver y editar la asistencia de esa fecha.</p></div><label class="date-picker">Consultar fecha<input id="attendance-date" type="date" /></label></div>
@@ -40,7 +38,7 @@
       <label>Modalidad<select name="mode"><option value="hourly">Por hora</option><option value="turn">Por turno</option><option value="daily">Por día</option><option value="monthly">Mensual</option></select></label>
       <label><span id="rate-label">Tarifa por hora (S/)</span><input name="amount" type="number" min="0" step="0.01" required></label>
       <label>Estado<select name="active"><option value="true">Activo</option><option value="false">Inactivo</option></select></label>
-      <div class="form-actions"><button id="save-employee">Guardar trabajador</button><button id="new-employee" type="button" class="secondary">Nuevo</button><span id="employee-save-status" class="save-inline" role="status" aria-live="polite"></span></div>
+      <div class="form-actions"><button id="save-employee" type="submit">Guardar trabajador</button><button id="new-employee" type="button" class="secondary">Nuevo</button><span id="employee-save-status" class="save-inline" role="status" aria-live="polite"></span></div>
     </form>
     <div id="employee-list" class="employee-list"></div>
   </section>
@@ -89,7 +87,7 @@
 <style is:global>
   .simple-payroll { --ink:#30251f; --muted:#74665d; --line:#e8ded5; --paper:#fffdfa; --soft:#f7f2ec; --brand:#873620; color:var(--ink); }
   .simple-payroll [hidden] { display:none!important; }
-  .simple-payroll .simple-header { display:flex; justify-content:space-between; align-items:end; gap:1.5rem; margin-bottom:1rem; }
+  .simple-payroll .simple-header { display:flex; justify-content:space-between; align-items:center; gap:1rem; margin-bottom:1rem; }
   .simple-payroll h1 { margin:.2rem 0; color:var(--brand); font-family:var(--font-display); font-size:1.8rem; font-weight:700; }
   .simple-payroll h2 { margin:.1rem 0; color:var(--brand); font-family:var(--font-display); font-size:1.35rem; font-weight:700; }
   .simple-payroll p { margin:.3rem 0; color:var(--muted); font-size:.84rem; line-height:1.45; }
@@ -103,7 +101,7 @@
   .simple-payroll button:disabled { opacity:.55; cursor:not-allowed; }
   .simple-payroll .notice { margin:.7rem 0; border-radius:.7rem; background:#fff0ed; padding:.55rem .75rem; color:#a33422; }
   .simple-payroll .notice.error { background:#fff0ed; color:#9d2d1b; }
-  .simple-payroll .header-tools { display:flex; align-items:end; gap:.6rem; }
+  .simple-payroll .header-tools { display:flex; align-items:end; gap:.6rem; margin-left:auto; }
   .simple-payroll .manual-button { display:inline-flex; align-items:center; justify-content:center; gap:.45rem; border:1px solid #87362030; background:#fffdfa; color:#873620; white-space:nowrap; }
   .simple-payroll .manual-button svg { width:1rem; height:1rem; }
   .simple-payroll .manual-dialog { position:fixed; inset:0; width:min(40rem,calc(100vw - 2rem)); max-height:min(86dvh,48rem); margin:auto; overflow:auto; border:1px solid #eadbd0; border-radius:1.1rem; padding:1rem; background:#fffdfa; color:#30251f; box-shadow:0 28px 80px #211a1766; }
@@ -120,7 +118,7 @@
   .simple-payroll .manual-steps h3 { margin:0; color:#3b2c24; font-size:.88rem; font-weight:800; }
   .simple-payroll .manual-steps p { margin:.15rem 0 0; font-size:.78rem; }
   .simple-payroll .manual-done { width:100%; }
-  .simple-payroll .simple-tabs { display:flex; gap:.35rem; border-bottom:1px solid var(--line); margin-bottom:1rem; padding-bottom:.4rem; }
+  .simple-payroll .simple-tabs { display:flex; flex:none; gap:.35rem; margin:0; padding:0; }
   .simple-payroll .simple-tabs button { display:inline-flex; align-items:center; justify-content:center; gap:.45rem; min-height:2.65rem; border-color:transparent; background:transparent; color:var(--muted); }
   .simple-payroll .simple-tabs button svg { width:1rem; height:1rem; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
   .simple-payroll .simple-tabs button.selected { border-color:var(--brand); background:var(--brand); color:white; box-shadow:0 3px 10px #87362030; font-weight:800; }
@@ -189,7 +187,7 @@
   .simple-payroll .detail-filter { display:grid; grid-template-columns:minmax(11rem,1fr) minmax(14rem,1.35fr) minmax(9rem,.8fr) minmax(9rem,.8fr) auto; align-items:end; gap:.6rem; margin:.7rem 0; }
   .simple-payroll .detail-summary { border-radius:.6rem; background:var(--soft); padding:.55rem .7rem; font-weight:700; }
   .simple-payroll .detail-table { min-width:650px; }
-  @media(max-width:800px) { .simple-payroll .simple-header { align-items:start; flex-direction:column; }.simple-payroll .header-tools { width:100%; align-items:end; justify-content:space-between; }.simple-payroll .period-controls { flex-wrap:wrap; width:100%; }.simple-payroll .period-controls label { flex:1 1 9rem; } }
+  @media(max-width:800px) { .simple-payroll .simple-header { align-items:start; flex-direction:column; }.simple-payroll .simple-tabs { width:100%; }.simple-payroll .header-tools { width:100%; align-items:end; justify-content:space-between; }.simple-payroll .period-controls { flex-wrap:wrap; width:100%; }.simple-payroll .period-controls label { flex:1 1 9rem; } }
   @media(max-width:800px) { .simple-payroll .detail-filter { grid-template-columns:1fr 1fr; }.simple-payroll .detail-filter label:first-child { grid-column:span 2; } }
   @media(max-width:600px) { .simple-payroll .simple-panel { padding:.75rem; }.simple-payroll .panel-heading { align-items:start; flex-direction:column; }.simple-payroll .header-tools { align-items:stretch; flex-direction:column; }.simple-payroll .manual-button { align-self:flex-start; }.simple-payroll .attendance-shifts { grid-template-columns:1fr; }.simple-payroll .simple-form { grid-template-columns:1fr; }.simple-payroll .wide-field { grid-column:auto; }.simple-payroll .summary-cards { grid-template-columns:1fr 1fr; }.simple-payroll .simple-tabs { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); }.simple-payroll .simple-tabs button { flex-direction:column; gap:.2rem; padding:.45rem .2rem; font-size:.66rem; }.simple-payroll .day-total { width:100%; margin-left:0; line-height:1.5; }.simple-payroll .day-navigation { flex-wrap:wrap; }.simple-payroll .employee-row,.simple-payroll .payment-row { align-items:flex-start; }.simple-payroll .employee-row button { margin-top:.1rem; }.simple-payroll .attendance-card.unavailable > span { margin-left:auto; }.simple-payroll .attendance-query { padding:.7rem; }.simple-payroll .detail-filter { grid-template-columns:1fr; }.simple-payroll .detail-filter label:first-child { grid-column:auto; } }
 </style>

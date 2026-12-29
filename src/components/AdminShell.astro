@@ -15,8 +15,8 @@ const navItems = [
   { href: "/admin", label: "Resumen", icon: "home" },
   { href: "/admin/cartas", label: "Cartas QR", icon: "book" },
   { href: "/admin/personal", label: "Personal", icon: "users" },
-  { href: "/admin/ajustes", label: "Ajustes", icon: "settings" },
   { href: "/admin/planillas", label: "Planillas", icon: "chart" },
+  { href: "/admin/ajustes", label: "Ajustes", icon: "settings" },
 ];
 const navIconPaths: Record<string,string> = {
   home: '<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
@@ -75,10 +75,12 @@ const navIconPaths: Record<string,string> = {
       </nav>
     </header>
     <main class="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
-      <div class="mb-6">
-        <h1 class="font-display text-3xl font-semibold text-[#873620]">{title}</h1>
-        <slot name="description" />
-      </div>
+      {pathname !== "/admin/planillas" && (
+        <div class="mb-6">
+          <h1 class="font-display text-3xl font-semibold text-[#873620]">{title}</h1>
+          <slot name="description" />
+        </div>
+      )}
       <slot />
     </main>
   </div>
