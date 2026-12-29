@@ -7,17 +7,19 @@ const esc=(s:unknown)=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&l
 const money=(c:number)=>`S/ ${(c/100).toFixed(2)}`;
 const labels:Record<string,string>={pending:'Pendiente',attended:'Asistió',absence:'Falta',paid_leave:'Permiso remunerado',unpaid_leave:'Permiso no remunerado',rest:'Descanso semanal',holiday:'Feriado',unscheduled:'No programado',morning:'Mañana',night:'Noche',hourly:'Por hora',turn:'Por turno',daily:'Por día',monthly:'Mensual',cash:'Efectivo',yape:'Yape',transfer:'Transferencia',advance:'Adelanto',partial:'Pago parcial',settlement:'Pago de planilla',draft:'Borrador',review:'En revisión',closed:'Cerrada',paid:'Pagado'};
 const statuses=['pending','attended','absence'];
-let state:Input&{report:any;runs:any[];payments:any[];revision:number;legacyRuns:any[];legacyTransactions:any[]}={employees:[],rules:[],schedules:[],records:[],concepts:[],report:null,runs:[],payments:[],revision:0,legacyRuns:[],legacyTransactions:[]};
+let state:Input&{report:any;runs:any[];payments:any[];revision:number;legacyRuns:any[];legacyTransactions:any[];roles:string[]}={employees:[],rules:[],schedules:[],records:[],concepts:[],report:null,runs:[],payments:[],revision:0,legacyRuns:[],legacyTransactions:[],roles:[]};
 let busy=false;
 const value=(id:string)=>( $(id) as HTMLInputElement).value;
-const message=(text:string,bad=false)=>{const el=$('personnel-message');el.textContent=text;el.classList.toggle('error',bad);};
+const message=(text:string,bad=false)=>{const el=$('personnel-message');el.textContent=text;el.hidden=!text;el.classList.toggle('error',bad);};
+const scheduleTime=(value:unknown,fallback:string)=>String(value??fallback).slice(0,5);
 function renderPanel(name:string){if(name==='attendance'){renderAttendance();renderClosure();}else if(name==='employees')renderEmployees();else if(name==='payments')renderPayments();else if(name==='payroll')renderSummary();}
-function tab(name:string){root.querySelectorAll<HTMLElement>('[data-panel]').forEach(panel=>panel.hidden=panel.dataset.panel!==name);root.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach(button=>button.classList.toggle('selected',button.dataset.tab===name));renderPanel(name);}
+function tab(name:string){root.querySelectorAll<HTMLElement>('[data-panel]').forEach(panel=>panel.hidden=panel.dataset.panel!==name);root.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach(button=>{const selected=button.dataset.tab===name;button.classList.toggle('selected',selected);if(selected)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');});renderPanel(name);}
 function fields(form:HTMLFormElement){return Object.fromEntries(new FormData(form)) as Record<string,any>;}
 async function write(action:string,data:Record<string,any>){const response=await fetch('/api/admin/personnel',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,data})});const result=await response.json();if(!response.ok)throw new Error(result.error??'No se pudo guardar.');return result;}
-async function execute(task:()=>Promise<void>){if(busy)return;busy=true;root.setAttribute('aria-busy','true');try{await task();}catch(error){message((error as Error).message,true);}finally{busy=false;root.removeAttribute('aria-busy');}}
-async function load(){message('Cargando…');const response=await fetch(`/api/admin/personnel?from=${value('period-from')}&to=${value('period-to')}`,{cache:'no-store'});const data=await response.json();if(!response.ok)throw new Error(data.error);state=data;renderSelects();render();message('Datos actualizados.');}
+async function execute(task:()=>Promise<void>){if(busy)return;busy=true;root.setAttribute('aria-busy','true');try{await task();}catch(error){message((error as Error).message,true);if($('employee-save-status').textContent==='Guardando…')setEmployeeSaveStatus('No se guardó','error');}finally{busy=false;root.removeAttribute('aria-busy');}}
+async function load(){message('');const response=await fetch(`/api/admin/personnel?from=${value('period-from')}&to=${value('period-to')}`,{cache:'no-store'});const data=await response.json();if(!response.ok)throw new Error(data.error);state=data;renderSelects();renderRoleOptions();render();message('');}
 function renderSelects(){const query=($('payment-search') as HTMLInputElement).value.trim().toLocaleLowerCase('es');root.querySelectorAll<HTMLSelectElement>('.employee-select').forEach(select=>{const old=select.value;const people=state.employees.filter(employee=>!query||employee.full_name.toLocaleLowerCase('es').includes(query)||employee.role.toLocaleLowerCase('es').includes(query));select.innerHTML='<option value="">Selecciona trabajador</option>'+people.map(employee=>`<option value="${esc(employee.id)}">${esc(employee.full_name)} · ${esc(employee.role)}${employee.active?'':' · inactivo'}</option>`).join('');if([...select.options].some(option=>option.value===old))select.value=old;});renderDetailSelect();}
+function renderRoleOptions(selected=($('employee-role') as HTMLSelectElement).value){const select=$('employee-role') as HTMLSelectElement;select.innerHTML='<option value="">Selecciona cargo</option>'+state.roles.map(role=>`<option value="${esc(role)}">${esc(role)}</option>`).join('');if(state.roles.includes(selected))select.value=selected;}
 function render(){const active=root.querySelector<HTMLButtonElement>('[data-tab].selected')?.dataset.tab??'attendance';renderPanel(active);}
 
 function localScheduleAt(date:string){
@@ -64,7 +66,7 @@ function renderAttendance(){
       <form class="daily-form" data-employee="${esc(employee.id)}" data-hourly="${hourly?'true':'false'}">
         <div class="attendance-shifts">${shiftFields('morning',day.schedule.morning,localMorningClosed,hourly,mRecord)}${shiftFields('night',day.schedule.night,localNightClosed,hourly,nRecord)}</div>
         <label class="attendance-note">Nota (opcional)<input name="note" maxlength="1000" value="${esc(mRecord?.note??nRecord?.note??'')}"></label>
-        <button class="attendance-save" ${day.rule?'':'disabled'}>Guardar asistencia</button>
+        <button class="attendance-save" ${day.rule?'':'disabled'}>Guardar asistencia</button><span class="save-inline attendance-save-status" role="status" aria-live="polite"></span>
       </form>
     </article>`;
   }).join('')||(query?'<p>No se encontraron trabajadores con ese nombre.</p>':'<p>No hay trabajadores para mostrar en esta fecha.</p>');
@@ -120,13 +122,10 @@ function renderAttendanceDetail(employeeId:string,from:string,to:string){
   $('attendance-detail-rows').innerHTML=rows.join('')||'<tr><td colspan="5">No hay turnos programados o registros en este rango.</td></tr>';
 }
 
-function showSaved(title:string,detail:string){
-  $('save-modal-title').textContent=title;$('save-modal-message').textContent=detail;
-  const dialog=$('save-modal') as HTMLDialogElement;if(!dialog.open)dialog.showModal();
-}
-
 function fill(form:HTMLFormElement,data:Record<string,any>){for(const [key,item] of Object.entries(data)){const control=form.elements.namedItem(key) as HTMLInputElement|HTMLSelectElement|null;if(control&&'value'in control)control.value=item===null?'':String(item);}}
 function updateRateLabel(){const mode=($('employee-form') as HTMLFormElement).elements.namedItem('mode') as HTMLSelectElement;const label:Record<string,string>={hourly:'Tarifa por hora (S/)',turn:'Pago por turno (S/)',daily:'Pago por día (S/)',monthly:'Sueldo mensual (S/)'};$('rate-label').textContent=label[mode.value]??'Tarifa (S/)';}
+function setEmployeeSaveStatus(text:string,state:'success'|'saving'|'error'='success'){const status=$('employee-save-status');status.textContent=text;status.className=`save-inline ${state==='success'?'':state}`;}
+function setInlineStatus(element:Element|null,text:string,state:'success'|'saving'|'error'='success'){if(!element)return;element.textContent=text;element.className=`save-inline ${state==='success'?'':state}`;}
 
 root.addEventListener('click',event=>{
   const button=(event.target as HTMLElement).closest<HTMLButtonElement>('button');if(!button)return;
@@ -134,14 +133,18 @@ root.addEventListener('click',event=>{
   if(button.classList.contains('edit-employee')){
     const employee=state.employees.find(item=>item.id===button.dataset.id);if(!employee)return;
     const rule=ruleAt(state.rules,employee.id,today());const mode=rule?.mode??'turn';const amount=rule?mode==='hourly'?rule.hourly_rate:mode==='turn'?rule.morning_rate:mode==='daily'?rule.daily_rate:rule.monthly_salary:50;
-    const form=$('employee-form') as HTMLFormElement;fill(form,{...employee,ceased_on:employee.ceased_on??'',dni:employee.dni??'',notes:employee.notes??'',mode,amount});updateRateLabel();form.scrollIntoView({behavior:'smooth',block:'start'});return;
+    const form=$('employee-form') as HTMLFormElement;fill(form,{...employee,ceased_on:employee.ceased_on??'',dni:employee.dni??'',notes:employee.notes??'',mode,amount});updateRateLabel();setEmployeeSaveStatus('');($('save-employee') as HTMLButtonElement).textContent='Guardar cambios';form.scrollIntoView({behavior:'smooth',block:'start'});return;
   }
   if(button.classList.contains('open-run')){($('period-from') as HTMLInputElement).value=button.dataset.from!;($('period-to') as HTMLInputElement).value=button.dataset.to!;void execute(load);return;}
-  if(button.classList.contains('reverse-payment')){const reason=prompt('Motivo de reversión del pago:');if(reason)void execute(async()=>{await write('reverse',{id:button.dataset.id,reason});await load();showSaved('Pago revertido','La reversión quedó registrada.');});return;}
+  if(button.classList.contains('reverse-payment')){const reason=prompt('Motivo de reversión del pago:');if(reason)void execute(async()=>{await write('reverse',{id:button.dataset.id,reason});await load();message('Pago revertido correctamente.');});return;}
 });
 
 root.addEventListener('change',event=>{
   const target=event.target as HTMLInputElement|HTMLSelectElement;
+  if(target.form?.id==='employee-form')setEmployeeSaveStatus('');
+  if(target.form?.classList.contains('daily-form'))setInlineStatus(target.form.querySelector('.attendance-save-status'),'');
+  if(target.form?.id==='payment-form')setInlineStatus($('payment-save-status'),'');
+  if(target.form?.id==='local-closure-form')setInlineStatus($('closure-save-status'),'');
   if(target.name==='mode'){updateRateLabel();return;}
   if(target.name==='morning_planned'||target.name==='night_planned'){const panel=target.closest('.attendance-shift')?.querySelector<HTMLElement>('.shift-fields');if(panel)panel.hidden=!(target as HTMLInputElement).checked;return;}
   if(target.id==='attendance-date'){renderAttendance();renderClosure();}
@@ -152,8 +155,13 @@ $('employee-search').addEventListener('input',renderEmployees);
 $('payment-search').addEventListener('input',()=>{renderSelects();renderPayments();});
 $('summary-search').addEventListener('input',renderSummary);
 $('detail-search').addEventListener('input',renderDetailSelect);
-($('save-modal-close') as HTMLButtonElement).addEventListener('click',()=>($('save-modal') as HTMLDialogElement).close());
-($('save-modal') as HTMLDialogElement).addEventListener('click',event=>{if(event.target===$('save-modal'))($('save-modal') as HTMLDialogElement).close();});
+($('employee-form') as HTMLFormElement).addEventListener('input',()=>setEmployeeSaveStatus(''));
+($('payment-form') as HTMLFormElement).addEventListener('input',()=>setInlineStatus($('payment-save-status'),''));
+($('local-closure-form') as HTMLFormElement).addEventListener('input',()=>setInlineStatus($('closure-save-status'),''));
+const manualDialog=$('manual-dialog') as HTMLDialogElement;
+($('manual-open') as HTMLButtonElement).addEventListener('click',()=>manualDialog.showModal());
+for(const id of ['manual-close','manual-done'])$(id).addEventListener('click',()=>manualDialog.close());
+manualDialog.addEventListener('click',event=>{if(event.target===manualDialog)manualDialog.close();});
 
 root.addEventListener('submit',event=>{
   event.preventDefault();const form=event.target as HTMLFormElement;const data=fields(form);
@@ -163,7 +171,7 @@ root.addEventListener('submit',event=>{
     }
     if(form.id==='local-closure-form'){
       const date=value('attendance-date');const current=localScheduleAt(date);const morning=(form.elements.namedItem('morning') as HTMLInputElement).checked;const night=(form.elements.namedItem('night') as HTMLInputElement).checked;
-      await write('schedule',{employee_id:null,effective_from:date,effective_to:date,weekday:null,work_date:date,morning,night,paid_rest:false,reason:String(data.reason??'').trim()||'Cierre del local',morning_in:current?.morning_in??'08:00',morning_out:current?.morning_out??'16:00',night_in:current?.night_in??'18:00',night_out:current?.night_out??'00:00'});await load();showSaved('Cierre guardado',`El horario del local para ${date} se actualizó.`);return;
+      await write('schedule',{employee_id:null,effective_from:date,effective_to:date,weekday:null,work_date:date,morning,night,paid_rest:false,reason:String(data.reason??'').trim()||'Cierre del local',morning_in:scheduleTime(current?.morning_in,'08:00'),morning_out:scheduleTime(current?.morning_out,'16:00'),night_in:scheduleTime(current?.night_in,'18:00'),night_out:scheduleTime(current?.night_out,'00:00')});await load();setInlineStatus($('closure-save-status'),'Guardado correctamente');return;
     }
     if(form.classList.contains('daily-form')){
       const employee=state.employees.find(item=>item.id===form.dataset.employee);if(!employee)throw new Error('Trabajador no encontrado.');
@@ -171,20 +179,21 @@ root.addEventListener('submit',event=>{
       const morning=(form.elements.namedItem('morning_planned') as HTMLInputElement).checked;const night=(form.elements.namedItem('night_planned') as HTMLInputElement).checked;const local=localScheduleAt(date);
       if((morning&&local&&!local.morning)||(night&&local&&!local.night))throw new Error('El local está cerrado en ese turno.');
       const current=scheduleAt(state.schedules,employee,date);
-      if(morning!==current.morning||night!==current.night){await write('schedule',{employee_id:employee.id,effective_from:date,effective_to:date,weekday:null,work_date:date,morning,night,paid_rest:false,reason:'Programación diaria tipo planilla',morning_in:current.personal?.morning_in??local?.morning_in??'08:00',morning_out:current.personal?.morning_out??local?.morning_out??'16:00',night_in:current.personal?.night_in??local?.night_in??'18:00',night_out:current.personal?.night_out??local?.night_out??'00:00'});}
+      if(morning!==current.morning||night!==current.night){await write('schedule',{employee_id:employee.id,effective_from:date,effective_to:date,weekday:null,work_date:date,morning,night,paid_rest:false,reason:'Programación diaria tipo planilla',morning_in:scheduleTime(current.personal?.morning_in??local?.morning_in,'08:00'),morning_out:scheduleTime(current.personal?.morning_out??local?.morning_out,'16:00'),night_in:scheduleTime(current.personal?.night_in??local?.night_in,'18:00'),night_out:scheduleTime(current.personal?.night_out??local?.night_out,'00:00')});}
       const hourly=form.dataset.hourly==='true';const note=String(data.note??'').trim();
       for(const shift of ['morning','night'] as const){const planned=shift==='morning'?morning:night;if(!planned)continue;const status=String(data[`${shift}_status`]??'pending');const clockIn=hourly&&status==='attended'?String(data[`${shift}_in`]??'')||null:null;const clockOut=hourly&&status==='attended'?String(data[`${shift}_out`]??'')||null:null;await write('record',{employee_id:employee.id,work_date:date,shift,status,clock_in:clockIn,clock_out:clockOut,pause_minutes:0,note,ot_approved:false});}
-      await load();showSaved('Asistencia guardada',`${employee.full_name} · ${date}`);return;
+      await load();const savedForm=[...root.querySelectorAll<HTMLFormElement>('.daily-form')].find(item=>item.dataset.employee===employee.id);setInlineStatus(savedForm?.querySelector('.attendance-save-status')??null,'Guardado correctamente');return;
     }
     if(form.id==='employee-form'){
-      const id=String(data.id??'');const current=id?state.employees.find(employee=>employee.id===id):undefined;const rate=Number(data.amount);if(!Number.isFinite(rate)||rate<0)throw new Error('Revisa la tarifa.');
+      setEmployeeSaveStatus('Guardando…','saving');
+      const id=String(data.id??'');const current=id?state.employees.find(employee=>employee.id===id):undefined;const rate=Number(data.amount);if(!Number.isFinite(rate)||rate<0){setEmployeeSaveStatus('Revisa la tarifa.','error');throw new Error('Revisa la tarifa.');}
       const employeeResult=await write('employee',{id:id||undefined,full_name:String(data.full_name).trim(),role:String(data.role).trim(),employment_type:current?.employment_type??'fixed',hired_on:data.hired_on,ceased_on:current?.ceased_on??null,active:data.active==='true',dni:current?.dni??'',notes:current?.notes??''});const employeeId=id||employeeResult.result.id;const mode=String(data.mode);
       await write('rule',{employee_id:employeeId,effective_from:current?today():data.hired_on,mode,hourly_rate:mode==='hourly'?rate:6.25,morning_rate:mode==='turn'?rate:50,night_rate:mode==='turn'?rate:50,daily_rate:mode==='daily'?rate:80,monthly_salary:mode==='monthly'?rate:0,daily_morning:57.5,monthly_morning:57,ordinary_daily:null,ordinary_weekly:null,ot_first:0,ot_next:0});
-      form.reset();fill(form,{id:'',employment_type:'fixed',ceased_on:'',dni:'',notes:'',active:'true',hired_on:today(),mode:'turn',amount:50});updateRateLabel();await load();showSaved(current?'Trabajador actualizado':'Trabajador guardado',`${String(data.full_name).trim()} · ${labels[mode]??mode}`);return;
+      form.reset();fill(form,{id:'',employment_type:'fixed',ceased_on:'',dni:'',notes:'',active:'true',hired_on:today(),role:state.roles[0]??'',mode:'turn',amount:50});updateRateLabel();($('save-employee') as HTMLButtonElement).textContent='Guardar trabajador';await load();setEmployeeSaveStatus('Guardado correctamente');return;
     }
     if(form.id==='payment-form'){
       if(!data.employee_id)throw new Error('Elige al trabajador.');
-      const selected=state.employees.find(employee=>employee.id===String(data.employee_id));await write('payment',{...data,request_id:crypto.randomUUID(),period_start:value('period-from'),period_end:value('period-to'),amount:Number(data.amount),note:String(data.note??'').trim(),operation:String(data.operation??'').trim()});form.reset();fill(form,{occurred_on:today()});await load();showSaved('Pago registrado',`${selected?.full_name??'Trabajador'} · ${money(Math.round(Number(data.amount)*100))}`);return;
+      await write('payment',{...data,request_id:crypto.randomUUID(),period_start:value('period-from'),period_end:value('period-to'),amount:Number(data.amount),note:String(data.note??'').trim(),operation:String(data.operation??'').trim()});form.reset();fill(form,{occurred_on:today()});await load();setInlineStatus($('payment-save-status'),'Pago guardado correctamente');return;
     }
   });
 });
@@ -192,7 +201,7 @@ root.addEventListener('submit',event=>{
 for(const id of ['period-from','period-to'])$(id).addEventListener('change',()=>void execute(load));
 $('reload').addEventListener('click',()=>void execute(load));
 for(const [id,amount] of [['previous-day',-1],['next-day',1]] as const)$(id).addEventListener('click',()=>{($('attendance-date') as HTMLInputElement).value=addDays(value('attendance-date'),amount);renderAttendance();renderClosure();});
-$('new-employee').addEventListener('click',()=>{const form=$('employee-form') as HTMLFormElement;form.reset();fill(form,{id:'',employment_type:'fixed',ceased_on:'',dni:'',notes:'',active:'true',hired_on:today(),mode:'turn',amount:50});updateRateLabel();});
+$('new-employee').addEventListener('click',()=>{const form=$('employee-form') as HTMLFormElement;form.reset();fill(form,{id:'',employment_type:'fixed',ceased_on:'',dni:'',notes:'',active:'true',hired_on:today(),role:state.roles[0]??'',mode:'turn',amount:50});updateRateLabel();setEmployeeSaveStatus('');($('save-employee') as HTMLButtonElement).textContent='Guardar trabajador';});
 $('export').addEventListener('click',()=>void execute(async()=>{const ExcelJS=(await import('exceljs')).default;const book=new ExcelJS.Workbook();const sheet=book.addWorksheet('Resumen');sheet.addRow(['Trabajador','Cargo','Modalidad','Horas','Turnos','Mensual S/','Asistencia S/','Descuento S/','Total S/','Pagado S/','Saldo S/']);for(const row of state.report?.rows??[]){const monthly=Number(row.monthlyBase??0),attendance=Number(row.attendanceBase??(Number(row.base??0)-monthly));sheet.addRow([row.employee.full_name,row.employee.role,[...new Set(row.days.map((day:any)=>labels[day.rule?.mode]??'Sin tarifa'))].join(' / '),Number(row.minutes??0)/60,row.workedTurns,monthly/100,attendance/100,row.discounts/100,row.total/100,row.paid/100,row.pendingPay/100]);}sheet.getRow(1).font={bold:true};sheet.columns.forEach(column=>column.width=18);const buffer=await book.xlsx.writeBuffer();const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([buffer]));link.download=`OKRE-planilla-${value('period-from')}-${value('period-to')}.xlsx`;link.click();URL.revokeObjectURL(link.href);message('Excel descargado.');}));
 
 const period=periodFor(today());fill($('employee-form') as HTMLFormElement,{id:'',employment_type:'fixed',ceased_on:'',dni:'',notes:'',active:'true',hired_on:today(),mode:'turn',amount:50});($('period-from') as HTMLInputElement).value=period.from;($('period-to') as HTMLInputElement).value=period.to;($('attendance-date') as HTMLInputElement).value=today();fill($('payment-form') as HTMLFormElement,{occurred_on:today()});fill($('attendance-detail-form') as HTMLFormElement,{from:period.from,to:period.to});updateRateLabel();void execute(load);

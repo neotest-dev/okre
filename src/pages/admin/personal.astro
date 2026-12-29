@@ -20,7 +20,7 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fpersonal");
     <div class="mb-4 flex items-start gap-3"><span class="grid size-11 shrink-0 place-items-center rounded-2xl bg-[#873620]/[.07] text-[#873620]"><svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM19 8v6m3-3h-6"/></svg></span><div><h2 class="font-display text-xl font-semibold text-[#873620]">Registrar trabajador</h2><p class="mt-1 text-sm text-stone-600">Agrega a cada persona para poder registrar sus turnos manualmente en Reportes.</p></div></div>
     <form id="create-employee" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
       <label class="field-label lg:col-span-2">Nombres y apellidos<input name="full_name" class="field-input" required maxlength="120" autocomplete="name" /></label>
-      <label class="field-label lg:col-span-2">Cargo<select name="role" class="field-input"><option>Cocinero</option><option>Ayudante de cocina</option><option>Mesero</option><option>Cajero</option><option>Otros</option></select></label>
+      <label class="field-label lg:col-span-2">Cargo<select name="role" class="field-input" required><option value="">Cargando cargos…</option></select></label>
       <label class="field-label lg:col-span-2">Fecha de incorporación<input name="hired_on" type="date" class="field-input" required /></label>
       <fieldset class="day-off-fieldset sm:col-span-2 lg:col-span-6">
         <legend class="field-label">Día(s) de descanso semanal <span class="font-normal text-stone-500">(no se listan como faltas)</span></legend>
@@ -40,7 +40,7 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fpersonal");
 
   <section class="rounded-3xl border border-[#873620]/10 bg-[#fffdfb] p-5 shadow-sm sm:p-6">
     <div class="mb-5 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-      <div><h2 class="font-display text-xl font-semibold text-[#873620]">Directorio del equipo</h2><p class="mt-1 text-sm text-stone-600">Busca, filtra y administra los registros de cada trabajador.</p></div>
+      <div><h2 class="font-display text-xl font-semibold text-[#873620]">Directorio del equipo</h2><p class="mt-1 text-sm text-stone-600">Busca, filtra y administra los registros de cada trabajador.</p><a href="/admin/ajustes" class="mt-2 inline-flex text-sm font-bold text-[#873620] underline underline-offset-4">Administrar cargos</a></div>
       <div class="grid gap-3 sm:grid-cols-[minmax(14rem,1fr)_auto] lg:w-auto">
         <label class="field-label">Buscar trabajador<input id="employee-search" type="search" class="field-input" placeholder="Nombre o cargo…" autocomplete="off" /></label>
         <label class="field-label">Estado<select id="employee-filter" class="field-input min-w-40"><option value="all">Todos</option><option value="active">Activos</option><option value="inactive">Inactivos</option></select></label>
@@ -61,7 +61,6 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fpersonal");
 </AdminShell>
 
 <script>
-  const roles = ["Cocinero", "Ayudante de cocina", "Mesero", "Cajero", "Otros"];
   const dayLabels = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
   const isDayOff = (employee: any, day: number) => (employee.day_off_weekdays ?? []).map(Number).includes(day);
   const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
@@ -71,6 +70,7 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fpersonal");
   const list = document.getElementById("employee-list")!;
   const message = document.getElementById("employees-message")!;
   let employees: any[] = [];
+  let roles: string[] = [];
 
   function render() {
     const filter = (document.getElementById("employee-filter") as HTMLSelectElement).value;
@@ -94,7 +94,7 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fpersonal");
         </summary>
         <form class="edit-employee employee-edit-form mt-3 grid gap-3 border-t border-stone-100 pt-3 sm:grid-cols-2 lg:grid-cols-4">
           <label class="field-label min-w-0 lg:col-span-2">Nombre y apellidos<input name="full_name" class="field-input" value="${esc(e.full_name)}" required maxlength="120" autocomplete="name" /></label>
-          <label class="field-label min-w-0">Cargo<select name="role" class="field-input">${roles.map((role) => `<option ${role === e.role ? "selected" : ""}>${esc(role)}</option>`).join("")}</select></label>
+          <label class="field-label min-w-0">Cargo<select name="role" class="field-input">${roles.map((role) => `<option value="${esc(role)}" ${role === e.role ? "selected" : ""}>${esc(role)}</option>`).join("")}</select></label>
           <label class="field-label min-w-0">Fecha de incorporación<input name="hired_on" type="date" class="field-input" value="${esc(e.hired_on)}" required /></label>
           <fieldset class="day-off-fieldset sm:col-span-2 lg:col-span-4">
             <legend class="field-label">Día(s) de descanso semanal <span class="font-normal text-stone-500">(no se listan como faltas)</span></legend>
@@ -114,6 +114,11 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fpersonal");
     const data = await response.json();
     if (!response.ok) { message.textContent = data.error ?? "No se pudo cargar el personal."; return; }
     employees = data.employees;
+    roles = data.roles ?? [];
+    const createRole = createForm.elements.namedItem("role") as HTMLSelectElement;
+    const previousRole = createRole.value;
+    createRole.innerHTML = '<option value="">Selecciona cargo</option>' + roles.map((role) => `<option value="${esc(role)}">${esc(role)}</option>`).join("");
+    if (roles.includes(previousRole)) createRole.value = previousRole;
     render();
   }
   await load();

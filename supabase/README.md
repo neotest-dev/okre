@@ -54,6 +54,7 @@ administrativas; no existe acceso público al registro de turnos.
    - `supabase/migrations/202612290001_lunch_menu_presentation.sql`
    - `supabase/migrations/202612290002_night_menu_design.sql`
    - `supabase/migrations/202612290003_night_menu_page_layout.sql`
+   - `supabase/migrations/202612290004_employee_roles_settings.sql`
 3. Comprueba que terminan sin errores. La primera crea asistencia y
    administradores; la segunda agrega versiones de carta y publicación; la
    tercera habilita eliminar borradores con registro de auditoría; la cuarta
@@ -82,7 +83,8 @@ administrativas; no existe acceso público al registro de turnos.
     opcionales en las faltas; la vigésima tercera agrega el motor actual de Personal y Planillas; la
     vigésima cuarta inicializa el encabezado editable del borrador de almuerzos `MENU`; la vigésima quinta
     organiza e inicializa la presentación nocturna editable del borrador inactivo `CARTA NOCHE`, sin
-    tocar la carta activa; la vigésima sexta agrupa la carta nocturna en cuatro páginas de diseño.
+    tocar la carta activa; la vigésima sexta agrupa la carta nocturna en cuatro páginas de diseño; la
+    vigésima séptima agrega la gestión editable y auditada del catálogo de cargos.
    No crean usuarios ni datos demo.
 
 No ejecutes la migración si no has revisado primero el SQL. La aplicación no la

@@ -6,16 +6,25 @@ const tabTitles: Record<string, string> = {
   "/admin": "RESUMEN - OKRE",
   "/admin/cartas": "CARTAS - OKRE",
   "/admin/personal": "PERSONAL - OKRE",
+  "/admin/ajustes": "AJUSTES - OKRE",
   "/admin/reportes": "REPORTES - OKRE",
-  "/admin/planillas": "PERSONAL Y PLANILLAS - OKRE",
+  "/admin/planillas": "PLANILLAS - OKRE",
 };
 const tabTitle = tabTitles[pathname] ?? `${title.toUpperCase()} - OKRE`;
 const navItems = [
-  { href: "/admin", label: "Resumen" },
-  { href: "/admin/cartas", label: "Cartas QR" },
-  { href: "/admin/personal", label: "Personal" },
-  { href: "/admin/planillas", label: "Personal y Planillas" },
+  { href: "/admin", label: "Resumen", icon: "home" },
+  { href: "/admin/cartas", label: "Cartas QR", icon: "book" },
+  { href: "/admin/personal", label: "Personal", icon: "users" },
+  { href: "/admin/ajustes", label: "Ajustes", icon: "settings" },
+  { href: "/admin/planillas", label: "Planillas", icon: "chart" },
 ];
+const navIconPaths: Record<string,string> = {
+  home: '<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
+  book: '<path d="M12 7v14m0-14C10.5 5.7 8.8 5 7 5H3v14h4c1.8 0 3.5.7 5 2m0-14c1.5-1.3 3.2-2 5-2h4v14h-4c-1.8 0-3.5.7-5 2"/>',
+  users: '<path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2m6-10a4 4 0 1 0 0-8 4 4 0 0 0 0 8m10 10v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1a1.7 1.7 0 0 1-2.4 2.4l-.1-.1a1.7 1.7 0 0 0-2.9 1.2v.2a1.7 1.7 0 0 1-3.4 0v-.2a1.7 1.7 0 0 0-2.9-1.2l-.1.1a1.7 1.7 0 0 1-2.4-2.4l.1-.1a1.7 1.7 0 0 0-1.2-2.9H4a1.7 1.7 0 0 1 0-3.4h.2a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a1.7 1.7 0 0 1 2.4-2.4l.1.1a1.7 1.7 0 0 0 2.9-1.2V2a1.7 1.7 0 0 1 3.4 0v.2a1.7 1.7 0 0 0 2.9 1.2l.1-.1a1.7 1.7 0 0 1 2.4 2.4l-.1.1a1.7 1.7 0 0 0 1.2 2.9h.2a1.7 1.7 0 0 1 0 3.4h-.2a1.7 1.7 0 0 0-1.2 2.9z"/>',
+  chart: '<path d="M4 19V5m0 14h17"/><path d="m7 15 4-4 3 2 5-6"/>',
+};
 ---
 
 <StaffLayout title={tabTitle}>
@@ -43,7 +52,7 @@ const navItems = [
       </div>
       <nav aria-label="Navegación de administración" class="mx-auto max-w-6xl px-4 pb-3 sm:px-6 sm:pb-4">
         <div class="flex w-max min-w-full gap-1 overflow-x-auto rounded-2xl border border-[#873620]/10 bg-white/55 p-1 shadow-inner sm:w-fit sm:min-w-0 sm:gap-1.5">
-          {navItems.map(({ href, label }) => {
+          {navItems.map(({ href, label, icon }) => {
             const active = href === "/admin" ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
             return (
               <a
@@ -56,6 +65,7 @@ const navItems = [
                 ]}
               >
                 {active && <span class="size-1.5 rounded-full bg-[#f3c77b] shadow-[0_0_8px_rgba(243,199,123,.8)]" aria-hidden="true"></span>}
+                <svg class="admin-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" set:html={navIconPaths[icon]}></svg>
                 <span>{label}</span>
                 {active && <span class="absolute inset-x-4 -bottom-1 h-0.5 rounded-full bg-[#f3c77b]" aria-hidden="true"></span>}
               </a>
@@ -94,6 +104,7 @@ const navItems = [
 
 <style is:global>
   .admin-live-clock { min-height: 2.75rem; }
+  .admin-nav-icon { width:1rem; height:1rem; flex:none; opacity:.85; }
   .admin-nav-link[aria-current="page"],
   .admin-nav-link[aria-current="page"]:hover {
     background-color: #873620;

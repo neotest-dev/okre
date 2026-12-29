@@ -7,4 +7,4 @@ Astro.response.headers.set('Cache-Control','no-store');
 const auth=await getAdmin(Astro.cookies,Astro.request,{localClaims:true});
 if(!auth)return Astro.redirect('/admin/login?next=%2Fadmin%2Fplanillas');
 ---
-<AdminShell title="Personal y Planillas" adminName={auth.admin.full_name}><PersonnelModule /></AdminShell>
+<AdminShell title="Planillas" adminName={auth.admin.full_name}><PersonnelModule /></AdminShell>

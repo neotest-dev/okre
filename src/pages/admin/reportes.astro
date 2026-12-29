@@ -18,7 +18,7 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Freportes");
       <label class="field-label">Desde<input id="from" type="date" class="field-input" required /></label>
       <label class="field-label">Hasta<input id="to" type="date" class="field-input" required /></label>
       <label class="field-label">Trabajador<select id="employee" class="field-input"><option value="">Todos</option></select></label>
-      <label class="field-label">Cargo<select id="role" class="field-input"><option value="">Todos</option><option>Cocinero</option><option>Ayudante de cocina</option><option>Mesero</option><option>Cajero</option><option>Otros</option></select></label>
+      <label class="field-label">Cargo<select id="role" class="field-input"><option value="">Todos los cargos</option></select></label>
       <div class="sm:col-span-2 xl:col-span-4"><button class="min-h-11 w-full rounded-xl bg-[#873620] px-5 font-bold text-white shadow-sm transition hover:bg-[#6f2b19] sm:w-auto">Aplicar filtros</button></div>
     </form>
     <p id="report-message" class="mt-3 text-sm font-semibold" role="status"></p>
@@ -219,6 +219,9 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Freportes");
     const data = await response.json();
     if (!response.ok) throw new Error(data.error ?? "No se pudo cargar personal.");
     employees = data.employees;
+    const selectedRole = roleSelect.value;
+    roleSelect.innerHTML = '<option value="">Todos los cargos</option>' + (data.roles ?? []).map((role: string) => `<option value="${esc(role)}">${esc(role)}</option>`).join("");
+    if ([...roleSelect.options].some((option) => option.value === selectedRole)) roleSelect.value = selectedRole;
     const selected = employeeSelect.value;
     employeeSelect.innerHTML = '<option value="">Todos los trabajadores</option>' + employees.map((e) => `<option value="${esc(e.id)}">${esc(e.full_name)}</option>`).join("");
     employeeSelect.value = selected;

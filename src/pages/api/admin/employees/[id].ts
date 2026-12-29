@@ -1,7 +1,6 @@
 import { getAdmin, isSameOrigin, json, readJson, validText } from "../../../../lib/admin";
 
 export const prerender = false;
-const ROLES = new Set(["Cocinero", "Ayudante de cocina", "Mesero", "Cajero", "Otros"]);
 const parseWeekdays = (value: unknown): number[] | null => {
   if (!Array.isArray(value)) return null;
   if (!value.every((day) => Number.isInteger(day) && Number(day) >= 0 && Number(day) <= 6)) return null;
@@ -14,10 +13,12 @@ export async function PATCH({ request, cookies, params }: { request: Request; co
   if (!auth) return json({ error: "No autorizado." }, 401);
   const body = await readJson(request);
   const dayOff = body?.day_off_weekdays === undefined ? undefined : parseWeekdays(body.day_off_weekdays);
-  if (!body || !params.id || !validText(body.full_name, 120) || typeof body.role !== "string" || !ROLES.has(body.role)
+  if (!body || !params.id || !validText(body.full_name, 120) || !validText(body.role, 80)
     || typeof body.active !== "boolean" || !/^\d{4}-\d{2}-\d{2}$/.test(String(body.hired_on)) || dayOff === null) {
     return json({ error: "Revisa los datos del trabajador y el día de descanso." }, 400);
   }
+  const { data: role } = await auth.db.from("employee_roles").select("name").eq("name", body.role).eq("active", true).maybeSingle();
+  if (!role) return json({ error: "Selecciona un cargo activo en Ajustes." }, 400);
   const { data, error } = await auth.db.rpc("admin_update_employee", {
     p_actor: auth.user.id, p_employee_id: params.id, p_full_name: String(body.full_name).trim(),
     p_role: body.role, p_active: body.active, p_hired_on: body.hired_on,

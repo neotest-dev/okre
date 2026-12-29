@@ -1,0 +1,89 @@
+---
+import AdminShell from "../../components/AdminShell.astro";
+import { getAdmin } from "../../lib/admin";
+export const prerender = false;
+Astro.response.headers.set("Cache-Control", "no-store");
+const auth = await getAdmin(Astro.cookies, Astro.request, { localClaims: true });
+if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fajustes");
+---
+
+<AdminShell title="Ajustes" adminName={auth.admin.full_name}>
+  <div class="role-settings">
+    <section class="settings-intro">
+      <p class="eyebrow">CONFIGURACIÓN DEL EQUIPO</p>
+      <h2>Cargos</h2>
+      <p>Crea los cargos que usa OKRE. Aparecerán al crear o editar trabajadores y en los filtros de Reportes y Planillas.</p>
+    </section>
+    <section class="role-create-card">
+      <form id="role-create-form" class="role-create-form">
+        <label>Nuevo cargo<input name="name" maxlength="80" required placeholder="Ej.: Mesero ocasional" /></label>
+        <button>Agregar cargo</button>
+      </form>
+      <p id="role-message" class="role-message" role="status" aria-live="polite"></p>
+    </section>
+    <section class="role-list-card">
+      <header class="role-list-heading"><div><h3>Cargos disponibles</h3><p>Renombrar un cargo actualiza a todos los trabajadores que lo tienen asignado.</p></div><span id="role-count" class="role-count">—</span></header>
+      <div id="role-list" class="role-list"><p>Cargando cargos…</p></div>
+    </section>
+  </div>
+</AdminShell>
+
+<script>
+  type Role={id:string;name:string;active:boolean;employee_count:number};
+  const list=document.getElementById("role-list")!;
+  const message=document.getElementById("role-message")!;
+  let roles:Role[]=[];
+  let busy=false;
+  const esc=(value:unknown)=>String(value??"").replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]!));
+  const say=(text:string,error=false)=>{message.textContent=text;message.className=`role-message ${error?"error":"success"}`;};
+  async function request(action:string,data:Record<string,unknown>={}){
+    const response=await fetch("/api/admin/employee-roles",{method:action==="list"?"GET":"POST",headers:{"Content-Type":"application/json"},...(action==="list"?{}:{body:JSON.stringify({action,...data})})});
+    const result=await response.json();if(!response.ok)throw new Error(result.error??"No se pudo guardar el cargo.");return result;
+  }
+  function render(){
+    document.getElementById("role-count")!.textContent=`${roles.filter(role=>role.active).length} activos`;
+    list.innerHTML=roles.length?roles.map(role=>`<article class="role-card ${role.active?"":"role-card-inactive"}">
+      <form class="role-edit-form" data-id="${esc(role.id)}"><div class="role-card-copy"><label>Cargo<input name="name" maxlength="80" required value="${esc(role.name)}" ${role.active?"":"disabled"}></label><div class="role-card-meta"><span class="role-state ${role.active?"active":"inactive"}">${role.active?"Activo":"Inactivo"}</span><span>${role.employee_count} trabajador${role.employee_count===1?"":"es"}</span></div></div><div class="role-card-actions">${role.active?`<button class="role-save" type="submit">Guardar nombre</button><button class="role-toggle danger" type="button" data-id="${esc(role.id)}" data-active="true" ${role.employee_count?"disabled title=\"Primero cambia de cargo a los trabajadores que lo usan\"":""}>Desactivar</button>`:`<button class="role-reactivate" type="button" data-id="${esc(role.id)}">Reactivar</button>`}</div></form>
+    </article>`).join(""):`<p>No hay cargos registrados.</p>`;
+  }
+  async function load(){const result=await request("list");roles=result.roles??[];render();}
+  document.getElementById("role-create-form")!.addEventListener("submit",event=>{event.preventDefault();if(busy)return;const form=event.currentTarget as HTMLFormElement;const name=String(new FormData(form).get("name")??"").trim();busy=true;const button=form.querySelector("button") as HTMLButtonElement;button.disabled=true;void request("create",{name}).then(async()=>{form.reset();await load();say(`Cargo “${name}” agregado.`);}).catch(error=>say((error as Error).message,true)).finally(()=>{busy=false;button.disabled=false;});});
+  list.addEventListener("submit",event=>{const form=(event.target as HTMLElement).closest<HTMLFormElement>(".role-edit-form");if(!form)return;event.preventDefault();if(busy)return;const name=String(new FormData(form).get("name")??"").trim();const button=form.querySelector(".role-save") as HTMLButtonElement;busy=true;button.disabled=true;void request("rename",{role_id:form.dataset.id,name}).then(async result=>{await load();say(result.role.employees_updated?`Cargo actualizado para ${result.role.employees_updated} trabajador${result.role.employees_updated===1?"":"es"}.`:"Nombre del cargo actualizado.");}).catch(error=>say((error as Error).message,true)).finally(()=>{busy=false;button.disabled=false;});});
+  list.addEventListener("click",event=>{const button=(event.target as HTMLElement).closest<HTMLButtonElement>("button[data-id]");if(!button||busy)return;const role=roles.find(item=>item.id===button.dataset.id);if(!role)return;const active=button.classList.contains("role-reactivate")||button.dataset.active==="false";busy=true;button.disabled=true;void request("active",{role_id:role.id,active}).then(async()=>{await load();say(active?`Cargo “${role.name}” reactivado.`:`Cargo “${role.name}” desactivado.`);}).catch(error=>say((error as Error).message,true)).finally(()=>{busy=false;});});
+  void load().catch(error=>say((error as Error).message,true));
+</script>
+
+<style is:global>
+  @reference "../../styles/global.css";
+  .role-settings { display:grid; gap:1rem; }
+  .role-settings .settings-intro,.role-settings .role-create-card,.role-settings .role-list-card { border:1px solid #8736201c; border-radius:1.25rem; background:#fffdfb; padding:1rem; box-shadow:0 3px 14px -12px #43231655; }
+  .role-settings .eyebrow { color:#873620; font-size:.66rem; font-weight:800; letter-spacing:.14em; }
+  .role-settings h2,.role-settings h3 { color:#873620; font-family:var(--font-display); font-weight:700; }
+  .role-settings h2 { margin:.15rem 0; font-size:1.45rem; }
+  .role-settings h3 { margin:0; font-size:1.1rem; }
+  .role-settings p { margin:.2rem 0 0; color:#75675e; font-size:.8rem; line-height:1.45; }
+  .role-settings label { display:grid; gap:.3rem; color:#51433a; font-size:.75rem; font-weight:700; }
+  .role-settings input { width:100%; min-width:0; min-height:2.6rem; border:1px solid #d9cec4; border-radius:.65rem; background:white; padding:.55rem .7rem; color:#30251f; font-size:.88rem; outline:none; }
+  .role-settings input:focus { border-color:#873620; box-shadow:0 0 0 2px #87362022; }
+  .role-settings input:disabled { background:#f5f1ed; color:#72645a; }
+  .role-settings button { min-height:2.55rem; border-radius:.65rem; background:#873620; padding:.55rem .8rem; color:white; font-size:.75rem; font-weight:750; }
+  .role-settings button:disabled { cursor:not-allowed; opacity:.5; }
+  .role-settings button.secondary { border:1px solid #87362030; background:white; color:#873620; }
+  .role-settings button.danger { border:1px solid #edd0ca; background:#fff8f6; color:#a33422; }
+  .role-create-form { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; gap:.65rem; }
+  .role-message { min-height:1rem; }
+  .role-message.success { color:#24613a; }
+  .role-message.error { color:#a33422; }
+  .role-list-heading { display:flex; align-items:center; justify-content:space-between; gap:.7rem; margin-bottom:.65rem; }
+  .role-count { border-radius:999px; background:#f7eee8; padding:.3rem .6rem; color:#79321e; font-size:.7rem; font-weight:750; white-space:nowrap; }
+  .role-list { display:grid; gap:.5rem; }
+  .role-card { border:1px solid #ece4dd; border-radius:.8rem; background:white; padding:.65rem; }
+  .role-card-inactive { background:#faf8f6; }
+  .role-edit-form { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:end; gap:.7rem; }
+  .role-card-meta { display:flex; flex-wrap:wrap; align-items:center; gap:.4rem; margin-top:.35rem; color:#75675e; font-size:.68rem; }
+  .role-state { border-radius:999px; background:#f1efec; padding:.18rem .5rem; font-weight:750; }
+  .role-state.active { background:#edf6ee; color:#27623a; }
+  .role-state.inactive { color:#75675e; }
+  .role-card-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:.35rem; }
+  @media(max-width:600px) { .role-settings .settings-intro,.role-settings .role-create-card,.role-settings .role-list-card { padding:.8rem; }.role-create-form,.role-edit-form { grid-template-columns:1fr; }.role-card-actions { justify-content:flex-start; }.role-card-actions button { flex:1; } }
+</style>

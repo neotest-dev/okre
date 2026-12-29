@@ -3,33 +3,29 @@
 
 <section id="personnel" class="simple-payroll">
   <header class="simple-header">
-    <div><p class="eyebrow">OKRE · ADMINISTRACIÓN</p><h1>Planilla del personal</h1><p>Asistencia, pagos y resumen del periodo, en un solo lugar.</p></div>
-    <div class="period-controls"><label>Desde<input id="period-from" type="date" /></label><label>Hasta<input id="period-to" type="date" /></label><button id="reload" type="button">Actualizar</button></div>
+    <div><p class="eyebrow">OKRE · ADMINISTRACIÓN</p><h1>Planillas</h1><p>Asistencia, pagos y resumen del periodo, en un solo lugar.</p></div>
+    <div class="header-tools"><button id="manual-open" type="button" class="manual-button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3m.1 4h.01"/></svg><span>Manual</span></button><div class="period-controls"><label>Desde<input id="period-from" type="date" /></label><label>Hasta<input id="period-to" type="date" /></label><button id="reload" type="button">Actualizar</button></div></div>
   </header>
-  <p id="personnel-message" class="notice" role="status" aria-live="polite">Cargando…</p>
+  <p id="personnel-message" class="notice" role="status" aria-live="polite" hidden></p>
 
-  <details class="quick-manual">
-    <summary>Manual rápido · cómo usar la planilla</summary>
-    <div class="manual-steps">
-      <p><b>1. Personal:</b> registra trabajador, ingreso, modalidad y tarifa.</p>
-      <p><b>2. Asistencia:</b> elige la fecha, marca mañana/noche y selecciona Asistió, Falta o Pendiente. Solo por hora pide entrada y salida.</p>
-      <p><b>3. Pagos:</b> busca y elige al trabajador; registra adelanto o pago.</p>
-      <p><b>4. Resumen:</b> consulta el periodo 14–13 para ver lo generado, descontado, pagado y el saldo. No necesitas descargar Excel.</p>
-    </div>
-  </details>
+  <dialog id="manual-dialog" class="manual-dialog" aria-labelledby="manual-title">
+    <header class="manual-dialog-head"><div class="manual-title-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3m.1 4h.01"/></svg></div><div><p class="eyebrow">GUÍA DE USO</p><h2 id="manual-title">Manual rápido</h2></div><button id="manual-close" type="button" class="manual-close" aria-label="Cerrar manual"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header>
+    <div class="manual-steps"><article><span>1</span><div><h3>Personal</h3><p>Registra trabajador, cargo, fecha de ingreso, modalidad y tarifa.</p></div></article><article><span>2</span><div><h3>Asistencia</h3><p>Elige fecha y marca mañana/noche. Solo la modalidad por hora pide entrada y salida.</p></div></article><article><span>3</span><div><h3>Pagos</h3><p>Busca al trabajador, selecciónalo y registra adelanto o pago.</p></div></article><article><span>4</span><div><h3>Resumen</h3><p>Consulta el periodo 14–13 o filtra asistencias por trabajador y fecha.</p></div></article></div>
+    <button id="manual-done" type="button" class="manual-done">Entendido</button>
+  </dialog>
 
   <nav class="simple-tabs" aria-label="Planilla">
-    <button data-tab="attendance" class="selected">Asistencia</button>
-    <button data-tab="employees">Personal</button>
-    <button data-tab="payments">Pagos</button>
-    <button data-tab="payroll">Resumen</button>
+    <button data-tab="attendance" class="selected"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="17" rx="2"/><path d="M8 2v4m8-4v4M8 11h8M8 15h5"/></svg><span>Asistencia</span></button>
+    <button data-tab="employees"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M3 20v-1a6 6 0 0 1 12 0v1m3-11a3 3 0 0 1 0 6m1 5v-1a5 5 0 0 0-3-4.58"/></svg><span>Personal</span></button>
+    <button data-tab="payments"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="15" rx="2"/><path d="M3 10h18m-4 5h1M7 5V3h10v2"/></svg><span>Pagos</span></button>
+    <button data-tab="payroll"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5m0 14h17"/><path d="m7 15 4-4 3 2 5-6"/></svg><span>Resumen</span></button>
   </nav>
 
   <section data-panel="attendance" class="simple-panel">
     <div class="panel-heading"><div><p class="eyebrow">REGISTRO DIARIO</p><h2>Asistencia</h2><p id="selected-date-label" class="selected-date-label"></p><p>Elige un día para ver y editar la asistencia de esa fecha.</p></div><label class="date-picker">Consultar fecha<input id="attendance-date" type="date" /></label></div>
     <div class="day-navigation"><button type="button" id="previous-day" aria-label="Día anterior">← Día anterior</button><button type="button" id="next-day" aria-label="Día siguiente">Día siguiente →</button><span id="day-total" class="day-total"></span></div>
     <label class="search-field">Buscar trabajador<input id="attendance-search" type="search" placeholder="Escribe un nombre"></label>
-    <details class="closure-details"><summary>Cierre del local para esta fecha</summary><p>Desmarca los turnos que el local no abrirá. Los cierres normales de viernes noche y sábado mañana ya se aplican.</p><form id="local-closure-form" class="closure-form"><label><input name="morning" type="checkbox"> Mañana abierta</label><label><input name="night" type="checkbox"> Noche abierta</label><label class="closure-note">Motivo<input name="reason" maxlength="1000" placeholder="Ej.: feriado o mantenimiento"></label><button>Guardar cierre de esta fecha</button></form></details>
+      <details class="closure-details"><summary>Cierre del local para esta fecha</summary><p>Desmarca los turnos que el local no abrirá. Los cierres normales de viernes noche y sábado mañana ya se aplican.</p><form id="local-closure-form" class="closure-form"><label><input name="morning" type="checkbox"> Mañana abierta</label><label><input name="night" type="checkbox"> Noche abierta</label><label class="closure-note">Motivo<input name="reason" maxlength="1000" placeholder="Ej.: feriado o mantenimiento"></label><button>Guardar cierre de esta fecha</button><span id="closure-save-status" class="save-inline" role="status" aria-live="polite"></span></form></details>
     <div id="attendance-list" class="attendance-list"></div>
   </section>
 
@@ -39,12 +35,12 @@
     <form id="employee-form" class="simple-form employee-form">
       <input name="id" type="hidden"><input name="employment_type" type="hidden" value="fixed"><input name="ceased_on" type="hidden"><input name="dni" type="hidden"><input name="notes" type="hidden">
       <label>Nombre del trabajador<input name="full_name" maxlength="120" required placeholder="Nombres y apellidos"></label>
-      <label>Cargo<input name="role" maxlength="80" required placeholder="Ej.: Mesero"></label>
+      <label>Cargo<select id="employee-role" name="role" required><option value="">Selecciona cargo</option></select></label>
       <label>Fecha de ingreso<input name="hired_on" type="date" required></label>
       <label>Modalidad<select name="mode"><option value="hourly">Por hora</option><option value="turn">Por turno</option><option value="daily">Por día</option><option value="monthly">Mensual</option></select></label>
       <label><span id="rate-label">Tarifa por hora (S/)</span><input name="amount" type="number" min="0" step="0.01" required></label>
       <label>Estado<select name="active"><option value="true">Activo</option><option value="false">Inactivo</option></select></label>
-      <div class="form-actions"><button id="save-employee">Guardar trabajador</button><button id="new-employee" type="button" class="secondary">Nuevo</button></div>
+      <div class="form-actions"><button id="save-employee">Guardar trabajador</button><button id="new-employee" type="button" class="secondary">Nuevo</button><span id="employee-save-status" class="save-inline" role="status" aria-live="polite"></span></div>
     </form>
     <div id="employee-list" class="employee-list"></div>
   </section>
@@ -60,7 +56,7 @@
       <label>Monto (S/)<input name="amount" type="number" min="0.01" step="0.01" required></label>
       <label>Número de operación (opcional)<input name="operation" maxlength="120"></label>
       <label class="wide-field">Nota (opcional)<input name="note" maxlength="1000"></label>
-      <button>Registrar pago</button>
+      <button>Registrar pago</button><span id="payment-save-status" class="save-inline" role="status" aria-live="polite"></span>
     </form>
     <div id="payments-list" class="payment-list"></div>
   </section>
@@ -84,12 +80,6 @@
     </section>
     <details class="history-details"><summary>Planillas cerradas anteriores</summary><div id="run-history"></div></details>
   </section>
-  <dialog id="save-modal" class="save-modal" aria-labelledby="save-modal-title">
-    <div class="save-modal-icon" aria-hidden="true">✓</div>
-    <h2 id="save-modal-title">Guardado correctamente</h2>
-    <p id="save-modal-message">Los cambios ya están guardados.</p>
-    <button id="save-modal-close" type="button">Entendido</button>
-  </dialog>
 </section>
 
 <script>
@@ -111,15 +101,29 @@
   .simple-payroll button { min-height:2.65rem; border:1px solid var(--brand); border-radius:.7rem; background:var(--brand); padding:.55rem .9rem; color:white; font-size:.8rem; font-weight:750; cursor:pointer; }
   .simple-payroll button.secondary { border-color:#87362033; background:white; color:var(--brand); }
   .simple-payroll button:disabled { opacity:.55; cursor:not-allowed; }
-  .simple-payroll .notice { min-height:2.35rem; margin:.7rem 0; border-radius:.7rem; background:#f7f2ec; padding:.55rem .75rem; color:var(--muted); }
+  .simple-payroll .notice { margin:.7rem 0; border-radius:.7rem; background:#fff0ed; padding:.55rem .75rem; color:#a33422; }
   .simple-payroll .notice.error { background:#fff0ed; color:#9d2d1b; }
-  .simple-payroll .quick-manual { margin:.5rem 0 1rem; border:1px solid #eadbce; border-radius:.8rem; background:#fcf7f1; padding:.7rem .9rem; }
-  .simple-payroll .quick-manual summary { color:#51433a; }
-  .simple-payroll .manual-steps { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.25rem 1rem; margin-top:.55rem; }
-  .simple-payroll .manual-steps p { margin:.15rem 0; font-size:.78rem; }
+  .simple-payroll .header-tools { display:flex; align-items:end; gap:.6rem; }
+  .simple-payroll .manual-button { display:inline-flex; align-items:center; justify-content:center; gap:.45rem; border:1px solid #87362030; background:#fffdfa; color:#873620; white-space:nowrap; }
+  .simple-payroll .manual-button svg { width:1rem; height:1rem; }
+  .simple-payroll .manual-dialog { position:fixed; inset:0; width:min(40rem,calc(100vw - 2rem)); max-height:min(86dvh,48rem); margin:auto; overflow:auto; border:1px solid #eadbd0; border-radius:1.1rem; padding:1rem; background:#fffdfa; color:#30251f; box-shadow:0 28px 80px #211a1766; }
+  .simple-payroll .manual-dialog::backdrop { background:#211a17aa; backdrop-filter:blur(3px); }
+  .simple-payroll .manual-dialog-head { display:flex; align-items:center; gap:.7rem; border-bottom:1px solid var(--line); padding-bottom:.8rem; }
+  .simple-payroll .manual-title-icon { display:grid; width:2.45rem; height:2.45rem; flex:none; place-items:center; border-radius:.75rem; background:#f7eee8; color:#873620; }
+  .simple-payroll .manual-title-icon svg { width:1.25rem; height:1.25rem; }
+  .simple-payroll .manual-dialog-head h2 { margin:0; color:#873620; font-family:var(--font-display); font-size:1.25rem; font-weight:750; }
+  .simple-payroll .manual-close { display:grid; width:2.2rem; height:2.2rem; flex:none; place-items:center; margin-left:auto; border:1px solid var(--line); border-radius:50%; background:white; color:var(--muted); }
+  .simple-payroll .manual-close svg { width:1rem; height:1rem; }
+  .simple-payroll .manual-steps { display:grid; gap:.6rem; margin:1rem 0; }
+  .simple-payroll .manual-steps article { display:flex; align-items:flex-start; gap:.65rem; border:1px solid var(--line); border-radius:.75rem; background:white; padding:.7rem; }
+  .simple-payroll .manual-steps article>span { display:grid; width:1.7rem; height:1.7rem; flex:none; place-items:center; border-radius:50%; background:#873620; color:white; font-size:.75rem; font-weight:800; }
+  .simple-payroll .manual-steps h3 { margin:0; color:#3b2c24; font-size:.88rem; font-weight:800; }
+  .simple-payroll .manual-steps p { margin:.15rem 0 0; font-size:.78rem; }
+  .simple-payroll .manual-done { width:100%; }
   .simple-payroll .simple-tabs { display:flex; gap:.35rem; border-bottom:1px solid var(--line); margin-bottom:1rem; padding-bottom:.4rem; }
-  .simple-payroll .simple-tabs button { min-height:2.45rem; border-color:transparent; background:transparent; color:var(--muted); }
-  .simple-payroll .simple-tabs button.selected { border-color:#87362022; background:#f8eee8; color:var(--brand); }
+  .simple-payroll .simple-tabs button { display:inline-flex; align-items:center; justify-content:center; gap:.45rem; min-height:2.65rem; border-color:transparent; background:transparent; color:var(--muted); }
+  .simple-payroll .simple-tabs button svg { width:1rem; height:1rem; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+  .simple-payroll .simple-tabs button.selected { border-color:var(--brand); background:var(--brand); color:white; box-shadow:0 3px 10px #87362030; font-weight:800; }
   .simple-payroll .simple-panel { min-width:0; border:1px solid var(--line); border-radius:1rem; background:var(--paper); padding:1.1rem; }
   .simple-payroll .panel-heading { display:flex; justify-content:space-between; align-items:end; gap:1rem; margin-bottom:1rem; }
   .simple-payroll .date-picker { min-width:10rem; }
@@ -150,7 +154,11 @@
   .simple-payroll .attendance-save { margin-top:.5rem; }
   .simple-payroll .simple-form { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.7rem; align-items:end; border-radius:.85rem; background:var(--soft); padding:.85rem; }
   .simple-payroll .form-actions { display:flex; gap:.45rem; }
-  .simple-payroll .form-actions button { flex:1; }
+  .simple-payroll .form-actions { flex-wrap:wrap; align-items:center; }
+  .simple-payroll .form-actions button { flex:1 1 8rem; }
+  .simple-payroll .save-inline { min-height:1rem; margin-left:.35rem; color:#28733f; font-size:.76rem; font-weight:750; }
+  .simple-payroll .save-inline.saving { color:#806314; }
+  .simple-payroll .save-inline.error { color:#a33422; }
   .simple-payroll .employee-list,.simple-payroll .payment-list { display:grid; gap:.5rem; margin-top:.8rem; }
   .simple-payroll .employee-row,.simple-payroll .payment-row { display:flex; justify-content:space-between; align-items:center; gap:.8rem; min-width:0; border:1px solid var(--line); border-radius:.8rem; background:white; padding:.75rem .85rem; }
   .simple-payroll .employee-main { min-width:0; }
@@ -181,12 +189,7 @@
   .simple-payroll .detail-filter { display:grid; grid-template-columns:minmax(11rem,1fr) minmax(14rem,1.35fr) minmax(9rem,.8fr) minmax(9rem,.8fr) auto; align-items:end; gap:.6rem; margin:.7rem 0; }
   .simple-payroll .detail-summary { border-radius:.6rem; background:var(--soft); padding:.55rem .7rem; font-weight:700; }
   .simple-payroll .detail-table { min-width:650px; }
-  .simple-payroll .save-modal { position:fixed; inset:0; z-index:1000; width:min(25rem,calc(100vw - 2rem)); max-height:calc(100dvh - 2rem); margin:auto; border:1px solid #e8ded5; border-radius:1.2rem; padding:1.4rem; background:#fffdfa; color:#30251f; text-align:center; box-shadow:0 24px 70px #30251f33; }
-  .simple-payroll .save-modal::backdrop { background:#211a17a6; backdrop-filter:blur(3px); }
-  .simple-payroll .save-modal .save-modal-icon { display:grid; width:2.7rem; height:2.7rem; place-items:center; margin:0 auto .7rem; border-radius:50%; background:#eaf5ec; color:#27623a; font-size:1.4rem; font-weight:800; }
-  .simple-payroll .save-modal h2 { margin:.2rem 0 .45rem; font-size:1.25rem; }
-  .simple-payroll .save-modal p { margin:0 0 1rem; }
-  @media(max-width:800px) { .simple-payroll .simple-header { align-items:start; flex-direction:column; }.simple-payroll .period-controls { flex-wrap:wrap; width:100%; }.simple-payroll .period-controls label { flex:1 1 9rem; } }
+  @media(max-width:800px) { .simple-payroll .simple-header { align-items:start; flex-direction:column; }.simple-payroll .header-tools { width:100%; align-items:end; justify-content:space-between; }.simple-payroll .period-controls { flex-wrap:wrap; width:100%; }.simple-payroll .period-controls label { flex:1 1 9rem; } }
   @media(max-width:800px) { .simple-payroll .detail-filter { grid-template-columns:1fr 1fr; }.simple-payroll .detail-filter label:first-child { grid-column:span 2; } }
-  @media(max-width:600px) { .simple-payroll .simple-panel { padding:.75rem; }.simple-payroll .panel-heading { align-items:start; flex-direction:column; }.simple-payroll .manual-steps { grid-template-columns:1fr; }.simple-payroll .attendance-shifts { grid-template-columns:1fr; }.simple-payroll .simple-form { grid-template-columns:1fr; }.simple-payroll .wide-field { grid-column:auto; }.simple-payroll .summary-cards { grid-template-columns:1fr 1fr; }.simple-payroll .simple-tabs { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); }.simple-payroll .simple-tabs button { padding:.45rem .2rem; font-size:.72rem; }.simple-payroll .day-total { width:100%; margin-left:0; line-height:1.5; }.simple-payroll .day-navigation { flex-wrap:wrap; }.simple-payroll .employee-row,.simple-payroll .payment-row { align-items:flex-start; }.simple-payroll .employee-row button { margin-top:.1rem; }.simple-payroll .attendance-card.unavailable > span { margin-left:auto; }.simple-payroll .attendance-query { padding:.7rem; }.simple-payroll .detail-filter { grid-template-columns:1fr; }.simple-payroll .detail-filter label:first-child { grid-column:auto; } }
+  @media(max-width:600px) { .simple-payroll .simple-panel { padding:.75rem; }.simple-payroll .panel-heading { align-items:start; flex-direction:column; }.simple-payroll .header-tools { align-items:stretch; flex-direction:column; }.simple-payroll .manual-button { align-self:flex-start; }.simple-payroll .attendance-shifts { grid-template-columns:1fr; }.simple-payroll .simple-form { grid-template-columns:1fr; }.simple-payroll .wide-field { grid-column:auto; }.simple-payroll .summary-cards { grid-template-columns:1fr 1fr; }.simple-payroll .simple-tabs { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); }.simple-payroll .simple-tabs button { flex-direction:column; gap:.2rem; padding:.45rem .2rem; font-size:.66rem; }.simple-payroll .day-total { width:100%; margin-left:0; line-height:1.5; }.simple-payroll .day-navigation { flex-wrap:wrap; }.simple-payroll .employee-row,.simple-payroll .payment-row { align-items:flex-start; }.simple-payroll .employee-row button { margin-top:.1rem; }.simple-payroll .attendance-card.unavailable > span { margin-left:auto; }.simple-payroll .attendance-query { padding:.7rem; }.simple-payroll .detail-filter { grid-template-columns:1fr; }.simple-payroll .detail-filter label:first-child { grid-column:auto; } }
 </style>

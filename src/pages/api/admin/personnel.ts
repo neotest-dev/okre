@@ -2,11 +2,12 @@ import { getAdmin,isSameOrigin,json,readJson,limaDate } from '../../../lib/admin
 import { calculate,ruleAt,scheduleAt,minutes,periodFor,settlement, type Input } from '../../../lib/payroll/engine';
 export const prerender=false;
 type Auth=NonNullable<Awaited<ReturnType<typeof getAdmin>>>;
+type PersonnelData=Input&{revision:number;runs:any[];payments:any[];legacyTransactions:any[];roles:string[]};
 const date=(value:unknown):value is string=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&!isNaN(Date.parse(value))&&new Date(`${value}T12:00:00Z`).toISOString().slice(0,10)===value;
 const uuid=(v:unknown)=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f-]{27,}$/i.test(v);
 const number=(v:unknown,min=0,max=1000000)=>typeof v==='number'&&Number.isFinite(v)&&v>=min&&v<=max;
 const text=(v:unknown,max=1000)=>typeof v==='string'&&v.length<=max;
-async function load(auth:Auth){const result=await auth.db.rpc('admin_personnel_data',{p_actor:auth.user.id});if(result.error)throw new Error('Aplica la migración 202612280006_personnel_payroll.sql para activar Personal y Planillas.');return result.data as Input&{revision:number;runs:any[];payments:any[];legacyTransactions:any[]};}
+async function load(auth:Auth):Promise<PersonnelData>{const [result,rolesResult]=await Promise.all([auth.db.rpc('admin_personnel_data',{p_actor:auth.user.id}),auth.db.from('employee_roles').select('name').eq('active',true).order('name')]);if(result.error)throw new Error('Aplica la migración 202612280006_personnel_payroll.sql para activar Personal y Planillas.');if(rolesResult.error)throw new Error('Aplica la migración 202612290004_employee_roles_settings.sql para cargar los cargos.');return {...result.data,roles:(rolesResult.data??[]).map((role:any)=>role.name)} as PersonnelData;}
 function snapshot(data:Awaited<ReturnType<typeof load>>,from:string,to:string){const saved=data.runs.find(r=>r.period_start===from&&r.period_end===to&&r.status==='closed');const result=saved?.snapshot??calculate(data,from,to);return {...result,status:saved?'closed':data.runs.find(r=>r.period_start===from)?.status??'draft',rows:result.rows.map((row:any)=>{const payments=[...data.payments,...(data.legacyTransactions??[])].filter(p=>p.employee_id===row.employee.id&&p.period_start===from&&p.period_end===to);return {...row,...settlement(row.total,payments)};})};}
 function range(from:unknown,to:unknown){if(!date(from)||!date(to)||from>to||Date.parse(to)-Date.parse(from)>40*86400000)throw new Error('Periodo inválido (máximo 41 días).');}
 export async function GET({request,cookies}:{request:Request;cookies:import('astro').AstroCookies}){
@@ -22,7 +23,7 @@ export async function POST({request,cookies}:{request:Request;cookies:import('as
     const data=await load(auth);const employee=data.employees.find(e=>e.id===payload.employee_id);
     if(['rule','record','concept'].includes(action)&&!employee)throw new Error('Selecciona un trabajador.');
     if(action==='employee'){
-      if((payload.id&&!uuid(payload.id))||!text(payload.full_name,120)||payload.full_name.trim().length<2||!text(payload.role,80)||!['fixed','occasional'].includes(payload.employment_type)||!date(payload.hired_on)||typeof payload.active!=='boolean'||!text(payload.dni??'',20)||!text(payload.notes??''))throw new Error('Revisa los datos del trabajador.');
+      if((payload.id&&!uuid(payload.id))||!text(payload.full_name,120)||payload.full_name.trim().length<2||!text(payload.role,80)||!data.roles.includes(payload.role)||!['fixed','occasional'].includes(payload.employment_type)||!date(payload.hired_on)||typeof payload.active!=='boolean'||!text(payload.dni??'',20)||!text(payload.notes??''))throw new Error('Revisa los datos del trabajador y elige un cargo activo en Ajustes.');
       if(payload.ceased_on&&(!date(payload.ceased_on)||payload.ceased_on<payload.hired_on))throw new Error('La fecha de cese debe ser posterior al ingreso.');
     }else if(action==='rule'){
       if(!date(payload.effective_from)||!['hourly','turn','daily','monthly'].includes(payload.mode)||!['hourly_rate','morning_rate','night_rate','daily_rate','monthly_salary'].every(key=>number(payload[key]))||!['daily_morning','monthly_morning'].every(key=>number(payload[key],0,100))||!['ot_first','ot_next'].every(key=>number(payload[key],0,500))||!['ordinary_daily','ordinary_weekly'].every(key=>payload[key]===null||number(payload[key],0.01,key==='ordinary_daily'?24:168)))throw new Error('Revisa tarifas, vigencia y parámetros de sobretiempo.');
