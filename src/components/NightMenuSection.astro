@@ -48,7 +48,7 @@ const wingsLayout = category.presentation?.type === "alitas";
         {category.items.map((item) => (
           <li>
             <div class="night-product-line">
-              <span class="night-product-bullet" aria-hidden="true">⊙</span>
+            <span class="night-product-bullet" aria-hidden="true">›</span>
               <h3>{item.name}</h3>
               {item.variants && category.columns ? (
                 <span class="night-column-prices">{item.variants.map((variant) => <strong>{formatPrice(variant.price)}</strong>)}</span>
@@ -76,17 +76,18 @@ const wingsLayout = category.presentation?.type === "alitas";
   .night-heading-centered { justify-content: center; padding-top: .1rem; }
   .night-heading-centered h2 { font-size: 1.8rem; }
   .night-bundles { margin: 0 .4rem; }
-  .night-bundle { display: grid; grid-template-columns: 5.2rem minmax(0, 1fr) 3.4rem; align-items: center; column-gap: .5rem; border-bottom: 1px solid #171411; padding: .75rem .25rem; }
-  .night-bundle h3 { border-right: 1px solid #171411; padding-right: .45rem; text-align: right; font-size: 1rem; font-weight: 600; line-height: 1.02; text-transform: uppercase; }
+  .night-bundle { display: grid; grid-template-columns: 6rem minmax(0, 1fr) 3.8rem; align-items: center; column-gap: .5rem; border-bottom: 1px solid #171411; padding: .9rem .25rem; }
+  .night-bundle h3 { max-width: 4.2rem; overflow-wrap: anywhere; border-right: 1px solid #171411; padding-right: .45rem; text-align: right; font-size: 1rem; font-weight: 600; line-height: 1.02; text-transform: uppercase; }
   .night-bundle-details { min-width: 0; font-size: .78rem; line-height: 1.15; }
   .night-bundle-details p { overflow-wrap: anywhere; }
   .night-bundle-details p span { font-weight: 700; }
   .night-choice-note { padding-left: .55rem; font-size: .55rem; }
-  .night-bundle > strong { justify-self: end; font-size: 1.8rem; font-weight: 700; line-height: .95; font-variant-numeric: tabular-nums; }
+  .night-bundle > strong { justify-self: end; font-family: "Arial Narrow", "Roboto Condensed", Arial, sans-serif; font-size: 2rem; font-weight: 700; line-height: .95; font-variant-numeric: tabular-nums; transform: scaleX(.82); transform-origin: right center; }
   .night-flavors { display: grid; grid-template-columns: 5.2rem minmax(0, 1fr) minmax(0, 1fr); column-gap: .5rem; margin: .8rem .4rem 0; }
   .night-flavors h3 { align-self: start; border-bottom: 1px solid #171411; font-size: 1.05rem; font-weight: 700; line-height: 1.2; }
-  .night-flavors ul { border-top: 1px solid #171411; border-right: 1px solid #171411; border-radius: 0 1.2rem 0 0; padding: .35rem .4rem 0; font-size: .8rem; line-height: 1.35; }
-  .night-flavors .night-flavors-right { border-right: 0; text-align: right; }
+  .night-flavors ul { border-top: 1px solid #171411; padding: .35rem .4rem 0; font-size: .8rem; line-height: 1.35; }
+  .night-flavors ul:nth-of-type(1) { border-left: 1px solid #171411; border-radius: 1.2rem 0 0; }
+  .night-flavors .night-flavors-right { text-align: right; }
   .night-observation { margin: .8rem .5rem 0; font-family: Georgia, serif; font-size: .72rem; font-style: italic; line-height: 1.25; }
   .night-observation h3 { font-weight: 700; }
   .night-observation p { padding-left: .5rem; }
@@ -96,7 +97,7 @@ const wingsLayout = category.presentation?.type === "alitas";
   .night-column-prices { display: flex; flex: none; gap: 1.2rem; }
   .night-products > li { padding: .28rem 0; }
   .night-product-line { display: flex; align-items: baseline; gap: .3rem; min-width: 0; }
-  .night-product-bullet { flex: none; font-size: .78rem; }
+  .night-product-bullet { flex: none; font-size: 1rem; font-weight: 700; line-height: .8; }
   .night-product-line h3 { min-width: 0; font-size: .98rem; font-weight: 600; line-height: 1.1; text-transform: uppercase; }
   .night-product-line > i, .night-price-list i { flex: 1; min-width: .35rem; border-bottom: 1px dashed #171411; }
   .night-product-line > strong { flex: none; font-size: 1rem; font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -106,8 +107,8 @@ const wingsLayout = category.presentation?.type === "alitas";
   .night-price-list strong { min-width: 2.8rem; text-align: right; font-variant-numeric: tabular-nums; }
   .night-description { margin: 0 0 .1rem 1.15rem; font-size: .62rem; line-height: 1.15; white-space: pre-line; }
   @media (max-width: 480px) {
-    .night-bundle { grid-template-columns: 4.3rem minmax(0, 1fr) 2.7rem; column-gap: .35rem; padding: .6rem .1rem; }
-    .night-bundle h3 { font-size: .85rem; }
+    .night-bundle { grid-template-columns: 5rem minmax(0, 1fr) 3.3rem; column-gap: .35rem; padding: .72rem .1rem; }
+    .night-bundle h3 { max-width: 3.8rem; padding-right: .3rem; font-size: .85rem; }
     .night-bundle-details { font-size: .72rem; }
     .night-bundle > strong { font-size: 1.45rem; }
     .night-flavors { grid-template-columns: 4.3rem minmax(0, 1fr) minmax(0, 1fr); column-gap: .3rem; }
@@ -120,13 +121,13 @@ const wingsLayout = category.presentation?.type === "alitas";
     .night-column-prices { gap: .6rem; }
     .night-columns { gap: .6rem; }
     .night-price-list > span { gap: .2rem; }
-    .night-price-list b, .night-price-list strong, .night-product-line > strong { font-size: .85rem; }
+    .night-price-list b, .night-price-list strong, .night-product-line > strong { font-size: .78rem; }
     .night-description { font-size: .6rem; }
   }
   @media (max-width: 370px) {
-    .night-bundle { grid-template-columns: 3.8rem minmax(0, 1fr) 2.3rem; column-gap: .25rem; }
-    .night-bundle > strong { font-size: 1.25rem; }
-    .night-flavors { grid-template-columns: 3.8rem minmax(0, 1fr) minmax(0, 1fr); }
+    .night-bundle { grid-template-columns: 4.3rem minmax(0, 1fr) 3rem; column-gap: .25rem; }
+    .night-bundle > strong { font-size: 1.35rem; }
+    .night-flavors { grid-template-columns: 4.3rem minmax(0, 1fr) minmax(0, 1fr); }
     .night-price-list { flex-basis: 7.2rem; }
   }
 </style>

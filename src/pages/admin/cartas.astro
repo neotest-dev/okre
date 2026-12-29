@@ -242,7 +242,7 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fcartas");
       <section class="night-preview-section" data-preview-category="${categoryIndex}">
         <header class="night-preview-heading ${c.titulo.toLowerCase() === "parrillas" ? "centered" : ""}"><h2>${esc(c.titulo)}</h2>${c.subtitulo ? `<p>${esc(c.subtitulo)}</p>` : ""}</header>
         ${c.columnas?.length ? `<div class="night-preview-columns">${c.columnas.map((column) => `<span>${esc(column)}</span>`).join("")}</div>` : ""}
-        <ul class="night-preview-products">${c.platos.map((item, productIndex) => `<li data-preview-product="${categoryIndex}-${productIndex}"><div class="night-preview-line"><span>⊙</span><h3>${esc(item.nombre)}</h3>${item.variantes?.length && c.columnas?.length ? `<div class="night-preview-column-prices">${item.variantes.map((variant) => `<strong>${Number(variant.precio).toFixed(2)}</strong>`).join("")}</div>` : item.variantes?.length ? `<div class="night-preview-prices">${item.variantes.map((variant) => `<div><i></i><b>${esc(variant.etiqueta)}</b><strong>${Number(variant.precio).toFixed(2)}</strong></div>`).join("")}</div>` : `<i></i><strong>${item.precio !== undefined ? Number(item.precio).toFixed(2) : ""}</strong>`}</div>${item.descripcion ? `<p>${esc(item.descripcion)}</p>` : ""}</li>`).join("")}</ul>
+        <ul class="night-preview-products">${c.platos.map((item, productIndex) => `<li data-preview-product="${categoryIndex}-${productIndex}"><div class="night-preview-line"><span>›</span><h3>${esc(item.nombre)}</h3>${item.variantes?.length && c.columnas?.length ? `<div class="night-preview-column-prices">${item.variantes.map((variant) => `<strong>${Number(variant.precio).toFixed(2)}</strong>`).join("")}</div>` : item.variantes?.length ? `<div class="night-preview-prices">${item.variantes.map((variant) => `<div><i></i><b>${esc(variant.etiqueta)}</b><strong>${Number(variant.precio).toFixed(2)}</strong></div>`).join("")}</div>` : `<i></i><strong>${item.precio !== undefined ? Number(item.precio).toFixed(2) : ""}</strong>`}</div>${item.descripcion ? `<p>${esc(item.descripcion)}</p>` : ""}</li>`).join("")}</ul>
       </section>` : lunchStyle ? `
       <section class="lunch-preview-section" data-preview-category="${categoryIndex}">
         ${c.entradas?.length ? `<div class="lunch-preview-starters"><h2>ENTRADAS</h2><ul>${c.entradas.map((e) => `<li>› ${esc(e)}</li>`).join("")}</ul></div>` : ""}
@@ -721,12 +721,12 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fcartas");
   .cartas-management .night-preview-columns { display: flex; justify-content: flex-end; gap: .75rem; margin: 0 .2rem .2rem; font-size: .7rem; font-weight: 600; }
   .cartas-management .night-preview-columns span, .cartas-management .night-preview-column-prices strong { min-width: 2.7rem; text-align: right; }
   .cartas-management .night-preview-bundles { margin: 0 .3rem; }
-  .cartas-management .night-preview-bundles > li { display: grid; grid-template-columns: 4rem minmax(0, 1fr) 2.5rem; align-items: center; gap: .35rem; border-bottom: 1px solid #171411; padding: .45rem .2rem; }
-  .cartas-management .night-preview-bundles h3 { border-right: 1px solid #171411; padding-right: .3rem; text-align: right; font-size: .76rem; font-weight: 600; line-height: 1; text-transform: uppercase; }
+  .cartas-management .night-preview-bundles > li { display: grid; grid-template-columns: 5rem minmax(0, 1fr) 3rem; align-items: center; gap: .35rem; border-bottom: 1px solid #171411; padding: .65rem .2rem; }
+  .cartas-management .night-preview-bundles h3 { max-width: 4rem; overflow-wrap: anywhere; border-right: 1px solid #171411; padding-right: .3rem; text-align: right; font-size: .76rem; font-weight: 600; line-height: 1; text-transform: uppercase; }
   .cartas-management .night-preview-bundles li > div { min-width: 0; font-size: .62rem; line-height: 1.12; }
   .cartas-management .night-preview-bundles li > div p { overflow-wrap: anywhere; }
   .cartas-management .night-preview-bundles li > div p:has(+ p) { margin-bottom: .1rem; }
-  .cartas-management .night-preview-bundles li > b { justify-self: end; font-size: 1.25rem; }
+  .cartas-management .night-preview-bundles li > b { justify-self: end; font-family: "Arial Narrow", "Roboto Condensed", Arial, sans-serif; font-size: 1.45rem; transform: scaleX(.85); transform-origin: right center; }
   .cartas-management .night-preview-flavors { display: grid; grid-template-columns: 4rem minmax(0, 1fr) minmax(0, 1fr); gap: .35rem; margin: .55rem .3rem 0; }
   .cartas-management .night-preview-flavors h3 { border-bottom: 1px solid #171411; font-size: .8rem; font-weight: 700; }
   .cartas-management .night-preview-flavors ul { border-top: 1px solid #171411; border-right: 1px solid #171411; border-radius: 0 .8rem 0 0; padding: .25rem; font-size: .65rem; line-height: 1.3; }
