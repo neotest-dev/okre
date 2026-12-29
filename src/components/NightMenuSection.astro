@@ -51,7 +51,7 @@ const wingsLayout = category.presentation?.type === "alitas";
             <span class="night-product-bullet" aria-hidden="true">›</span>
               <h3>{item.name}</h3>
               {item.variants && category.columns ? (
-                <span class="night-column-prices">{item.variants.map((variant) => <strong>{formatPrice(variant.price)}</strong>)}</span>
+                <><i class="night-column-leader"></i><span class="night-column-prices">{item.variants.map((variant) => <strong>{formatPrice(variant.price)}</strong>)}</span></>
               ) : item.variants ? (
                 <span class="night-price-list">
                   {item.variants.map((variant) => <span><i></i><b>{variant.label}</b><strong>{formatPrice(variant.price)}</strong></span>)}
@@ -99,7 +99,7 @@ const wingsLayout = category.presentation?.type === "alitas";
   .night-product-line { display: flex; align-items: baseline; gap: .3rem; min-width: 0; }
   .night-product-bullet { flex: none; font-size: 1rem; font-weight: 700; line-height: .8; }
   .night-product-line h3 { min-width: 0; font-size: .98rem; font-weight: 600; line-height: 1.1; text-transform: uppercase; }
-  .night-product-line > i, .night-price-list i { flex: 1; min-width: .35rem; border-bottom: 1px dashed #171411; }
+  .night-product-line > i, .night-price-list i, .night-column-leader { flex: 1; min-width: .35rem; border-bottom: 1px dashed #171411; }
   .night-product-line > strong { flex: none; font-size: 1rem; font-weight: 600; font-variant-numeric: tabular-nums; }
   .night-price-list { display: flex; flex: 1; flex-direction: column; gap: .2rem; }
   .night-price-list > span { display: flex; align-items: baseline; gap: .35rem; white-space: nowrap; }
