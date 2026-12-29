@@ -17,7 +17,15 @@ export interface MenuCategory {
   items: MenuItem[];
   page: number;
   hidden: boolean;
-  presentation?: { title?: string; date?: string; note?: string };
+  presentation?: {
+    title?: string;
+    date?: string;
+    note?: string;
+    type?: string;
+    flavorsLeft?: string[];
+    flavorsRight?: string[];
+    observation?: string;
+  };
 }
 
 const slug = (s: string) =>
@@ -42,6 +50,10 @@ export function normalizeMenu(source: unknown): MenuCategory[] {
         title: typeof c.presentacion.titulo === "string" ? c.presentacion.titulo : undefined,
         date: typeof c.presentacion.fecha === "string" ? c.presentacion.fecha : undefined,
         note: typeof c.presentacion.nota === "string" ? c.presentacion.nota : undefined,
+        type: typeof c.presentacion.tipo === "string" ? c.presentacion.tipo : undefined,
+        flavorsLeft: Array.isArray(c.presentacion.saboresIzquierda) ? c.presentacion.saboresIzquierda.map(String) : undefined,
+        flavorsRight: Array.isArray(c.presentacion.saboresDerecha) ? c.presentacion.saboresDerecha.map(String) : undefined,
+        observation: typeof c.presentacion.observacion === "string" ? c.presentacion.observacion : undefined,
       } : undefined,
       items: c.platos.map((p: any) => ({
         name: String(p.nombre ?? ""),

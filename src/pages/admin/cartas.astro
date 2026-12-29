@@ -70,7 +70,7 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fcartas");
 
 <script>
   type EditableItem = { nombre: string; descripcion?: string; precio?: number; variantes?: { etiqueta: string; precio: number }[] };
-  type EditableCategory = { titulo: string; pagina: number; oculta?: boolean; subtitulo?: string; entradas?: string[]; columnas?: string[]; presentacion?: { titulo?: string; fecha?: string; nota?: string }; platos: EditableItem[] };
+  type EditableCategory = { titulo: string; pagina: number; oculta?: boolean; subtitulo?: string; entradas?: string[]; columnas?: string[]; presentacion?: { titulo?: string; fecha?: string; nota?: string; tipo?: string; saboresIzquierda?: string[]; saboresDerecha?: string[]; observacion?: string }; platos: EditableItem[] };
   type MenuVersion = { id: string; title: string; menu_data: EditableCategory[]; is_active: boolean; created_at: string; updated_at: string };
 
   const esc = (s: unknown) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
@@ -195,9 +195,10 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fcartas");
           <label class="field-label">Página del libro<input class="field-input" type="number" min="1" max="40" data-f="pagina" value="${c.pagina}" ${active ? "disabled" : ""}></label>
         </div>
         <label class="field-label mt-3 block">Subtítulo o nota<input class="field-input" data-f="subtitulo" value="${esc(c.subtitulo ?? "")}" placeholder="Nota debajo del título" ${active ? "disabled" : ""}></label>
-        <label class="field-label mt-3 block">Entradas opcionales, separadas por coma<input class="field-input" data-f="entradas" value="${esc((c.entradas ?? []).join(", "))}" placeholder="Sopa, tequeños" ${active ? "disabled" : ""}></label>
+        ${/noche/i.test(draftTitle || selected.title) ? "" : `<label class="field-label mt-3 block">Entradas opcionales, separadas por coma<input class="field-input" data-f="entradas" value="${esc((c.entradas ?? []).join(", "))}" placeholder="Sopa, tequeños" ${active ? "disabled" : ""}></label>`}
         <label class="field-label mt-3 block">Columnas de precio, separadas por coma<input class="field-input" data-f="columnas" value="${esc((c.columnas ?? []).join(", "))}" placeholder="Vaso, 1 litro" ${active ? "disabled" : ""}></label>
         ${selectedCategoryIndex === 0 && /menu|almuerzo/i.test(draftTitle || selected.title) ? `<fieldset class="mt-4 rounded-xl border border-[#873620]/20 bg-[#fcf7f2] p-3"><legend class="px-1 text-xs font-bold uppercase tracking-wide text-[#873620]">Encabezado de almuerzos</legend><label class="field-label">Título<textarea class="field-input" rows="1" maxlength="100" data-f="presentacionTitulo" ${active ? "disabled" : ""}>${esc(c.presentacion?.titulo ?? "ALMUERZO")}</textarea></label><label class="field-label mt-2 block">Fecha<textarea class="field-input" rows="1" maxlength="100" data-f="presentacionFecha" ${active ? "disabled" : ""}>${esc(c.presentacion?.fecha ?? "")}</textarea></label><label class="field-label mt-2 block">Aviso<textarea class="field-input" rows="2" maxlength="500" data-f="presentacionNota" ${active ? "disabled" : ""}>${esc(c.presentacion?.nota ?? "El menú Criollo y Ejecutivo incluye entrada y su vaso de refresco (cebada)")}</textarea></label></fieldset>` : ""}
+        ${selectedCategoryIndex === 0 && /noche/i.test(draftTitle || selected.title) ? `<fieldset class="mt-4 rounded-xl border border-[#873620]/20 bg-[#fcf7f2] p-3"><legend class="px-1 text-xs font-bold uppercase tracking-wide text-[#873620]">Sabores y observación de alitas</legend><label class="field-label">Sabores · columna izquierda<textarea class="field-input" rows="4" maxlength="1000" data-f="saboresIzquierda" ${active ? "disabled" : ""}>${esc((c.presentacion?.saboresIzquierda ?? []).join("\n"))}</textarea></label><label class="field-label mt-2 block">Sabores · columna derecha<textarea class="field-input" rows="4" maxlength="1000" data-f="saboresDerecha" ${active ? "disabled" : ""}>${esc((c.presentacion?.saboresDerecha ?? []).join("\n"))}</textarea></label><label class="field-label mt-2 block">Observación<textarea class="field-input" rows="2" maxlength="500" data-f="presentacionObservacion" ${active ? "disabled" : ""}>${esc(c.presentacion?.observacion ?? "")}</textarea></label></fieldset>` : ""}
         <label class="mt-3 flex items-center gap-2 text-sm font-semibold text-stone-700"><input type="checkbox" class="size-4 accent-[#873620]" data-f="oculta" ${c.oculta ? "checked" : ""} ${active ? "disabled" : ""}> Ocultar categoría del QR</label>
       </div>
       <div class="mt-5 flex flex-wrap items-center justify-between gap-2"><div><p class="text-xs font-bold uppercase tracking-wide text-stone-500">Contenido</p><h4 class="font-display text-lg font-semibold text-[#873620]">Productos de esta sección</h4></div><button type="button" class="secondary-button" data-a="padd" ${active ? "disabled" : ""}>+ Producto</button></div>
@@ -226,10 +227,23 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fcartas");
     pageSelect.value = String(previewPage);
     pageSelect.disabled = pages.length < 2 || selected.is_active;
     const lunchStyle = /menu|almuerzo/i.test(draftTitle || selected.title);
+    const nightStyle = /noche/i.test(draftTitle || selected.title);
     preview.classList.toggle("lunch-menu-preview", lunchStyle);
+    preview.classList.toggle("night-menu-preview", nightStyle);
     const sections = draft.map((c, categoryIndex) => ({ category: c, categoryIndex }))
       .filter(({ category }) => !category.oculta && category.pagina === previewPage)
-      .map(({ category: c, categoryIndex }) => lunchStyle ? `
+      .map(({ category: c, categoryIndex }) => nightStyle ? c.presentacion?.tipo === "alitas" ? `
+      <section class="night-preview-section night-preview-wings" data-preview-category="${categoryIndex}">
+        <header class="night-preview-heading centered"><h2>${esc(c.titulo)}</h2></header>
+        <ul class="night-preview-bundles">${c.platos.map((item, productIndex) => `<li data-preview-product="${categoryIndex}-${productIndex}"><h3>${esc(item.nombre)}</h3><div>${(item.descripcion ?? "").split("\n").filter(Boolean).map((line) => `<p>${!line.trim().startsWith("(") ? "› " : ""}${esc(line)}</p>`).join("")}</div>${item.precio !== undefined ? `<b>${Number(item.precio).toFixed(2)}</b>` : ""}</li>`).join("")}</ul>
+        <div class="night-preview-flavors"><h3>SABORES:</h3><ul>${(c.presentacion.saboresIzquierda ?? []).map((flavor) => `<li>› ${esc(flavor)}</li>`).join("")}</ul><ul>${(c.presentacion.saboresDerecha ?? []).map((flavor) => `<li>${esc(flavor)} ‹</li>`).join("")}</ul></div>
+        ${c.presentacion.observacion ? `<aside class="night-preview-observation"><b>Observación:</b><p>${esc(c.presentacion.observacion)}</p></aside>` : ""}
+      </section>` : `
+      <section class="night-preview-section" data-preview-category="${categoryIndex}">
+        <header class="night-preview-heading ${c.titulo.toLowerCase() === "parrillas" ? "centered" : ""}"><h2>${esc(c.titulo)}</h2>${c.subtitulo ? `<p>${esc(c.subtitulo)}</p>` : ""}</header>
+        ${c.columnas?.length ? `<div class="night-preview-columns">${c.columnas.map((column) => `<span>${esc(column)}</span>`).join("")}</div>` : ""}
+        <ul class="night-preview-products">${c.platos.map((item, productIndex) => `<li data-preview-product="${categoryIndex}-${productIndex}"><div class="night-preview-line"><span>⊙</span><h3>${esc(item.nombre)}</h3>${item.variantes?.length && c.columnas?.length ? `<div class="night-preview-column-prices">${item.variantes.map((variant) => `<strong>${Number(variant.precio).toFixed(2)}</strong>`).join("")}</div>` : item.variantes?.length ? `<div class="night-preview-prices">${item.variantes.map((variant) => `<div><i></i><b>${esc(variant.etiqueta)}</b><strong>${Number(variant.precio).toFixed(2)}</strong></div>`).join("")}</div>` : `<i></i><strong>${item.precio !== undefined ? Number(item.precio).toFixed(2) : ""}</strong>`}</div>${item.descripcion ? `<p>${esc(item.descripcion)}</p>` : ""}</li>`).join("")}</ul>
+      </section>` : lunchStyle ? `
       <section class="lunch-preview-section" data-preview-category="${categoryIndex}">
         ${c.entradas?.length ? `<div class="lunch-preview-starters"><h2>ENTRADAS</h2><ul>${c.entradas.map((e) => `<li>› ${esc(e)}</li>`).join("")}</ul></div>` : ""}
         <header class="lunch-preview-heading"><h2>${esc(c.titulo)}</h2>${c.subtitulo && previewPage !== 1 ? `<p>${esc(c.subtitulo)}</p>` : ""}</header>
@@ -495,11 +509,14 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fcartas");
         input.value = String(c.pagina);
       }
        else if (f === "oculta") c.oculta = Boolean(value);
-       else if (f === "presentacionTitulo" || f === "presentacionFecha" || f === "presentacionNota") {
+       else if (["presentacionTitulo", "presentacionFecha", "presentacionNota", "presentacionObservacion", "saboresIzquierda", "saboresDerecha"].includes(f)) {
          c.presentacion ??= {};
          if (f === "presentacionTitulo") c.presentacion.titulo = String(value);
          else if (f === "presentacionFecha") c.presentacion.fecha = String(value);
-         else c.presentacion.nota = String(value);
+         else if (f === "presentacionNota") c.presentacion.nota = String(value);
+         else if (f === "presentacionObservacion") c.presentacion.observacion = String(value);
+         else if (f === "saboresIzquierda") c.presentacion.saboresIzquierda = String(value).split("\n").map((line) => line.trim()).filter(Boolean);
+         else c.presentacion.saboresDerecha = String(value).split("\n").map((line) => line.trim()).filter(Boolean);
        }
       else if (f === "columnas" || f === "entradas") c[f] = String(value).split(",").map((s) => s.trim()).filter(Boolean);
       else c[f === "titulo" ? "titulo" : "subtitulo"] = String(value);
@@ -694,6 +711,39 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fcartas");
   .cartas-management .lunch-preview-line i { flex: 1; min-width: .3rem; border-bottom: 1.5px dashed #171411; }
   .cartas-management .lunch-preview-line b { flex: none; font-size: .85rem; font-variant-numeric: tabular-nums; }
   .cartas-management .lunch-preview-items li > p { margin-left: 1rem; font-size: .6rem; line-height: 1.1; }
+  .cartas-management .night-menu-preview { color: #171411; }
+  .cartas-management .night-preview-section { margin-bottom: 1.25rem; }
+  .cartas-management .night-preview-heading { display: flex; align-items: baseline; gap: .35rem; margin-bottom: .35rem; border-bottom: 1px solid #171411; padding: 0 .4rem .25rem; }
+  .cartas-management .night-preview-heading h2 { font-size: 1.35rem; font-weight: 600; text-transform: uppercase; }
+  .cartas-management .night-preview-heading p { margin-left: auto; font-size: .6rem; }
+  .cartas-management .night-preview-heading.centered { justify-content: center; }
+  .cartas-management .night-preview-heading.centered h2 { font-size: 1.55rem; }
+  .cartas-management .night-preview-columns { display: flex; justify-content: flex-end; gap: .75rem; margin: 0 .2rem .2rem; font-size: .7rem; font-weight: 600; }
+  .cartas-management .night-preview-columns span, .cartas-management .night-preview-column-prices strong { min-width: 2.7rem; text-align: right; }
+  .cartas-management .night-preview-bundles { margin: 0 .3rem; }
+  .cartas-management .night-preview-bundles > li { display: grid; grid-template-columns: 4rem minmax(0, 1fr) 2.5rem; align-items: center; gap: .35rem; border-bottom: 1px solid #171411; padding: .45rem .2rem; }
+  .cartas-management .night-preview-bundles h3 { border-right: 1px solid #171411; padding-right: .3rem; text-align: right; font-size: .76rem; font-weight: 600; line-height: 1; text-transform: uppercase; }
+  .cartas-management .night-preview-bundles li > div { min-width: 0; font-size: .62rem; line-height: 1.12; }
+  .cartas-management .night-preview-bundles li > div p { overflow-wrap: anywhere; }
+  .cartas-management .night-preview-bundles li > div p:has(+ p) { margin-bottom: .1rem; }
+  .cartas-management .night-preview-bundles li > b { justify-self: end; font-size: 1.25rem; }
+  .cartas-management .night-preview-flavors { display: grid; grid-template-columns: 4rem minmax(0, 1fr) minmax(0, 1fr); gap: .35rem; margin: .55rem .3rem 0; }
+  .cartas-management .night-preview-flavors h3 { border-bottom: 1px solid #171411; font-size: .8rem; font-weight: 700; }
+  .cartas-management .night-preview-flavors ul { border-top: 1px solid #171411; border-right: 1px solid #171411; border-radius: 0 .8rem 0 0; padding: .25rem; font-size: .65rem; line-height: 1.3; }
+  .cartas-management .night-preview-flavors ul:last-child { border-right: 0; text-align: right; }
+  .cartas-management .night-preview-observation { margin: .5rem .3rem; font-family: Georgia, serif; font-size: .6rem; font-style: italic; }
+  .cartas-management .night-preview-observation p { padding-left: .4rem; }
+  .cartas-management .night-preview-products { margin: 0 .3rem; }
+  .cartas-management .night-preview-products > li { padding: .2rem 0; }
+  .cartas-management .night-preview-line { display: flex; align-items: baseline; gap: .25rem; }
+  .cartas-management .night-preview-line h3 { min-width: 0; font-size: .8rem; font-weight: 600; line-height: 1.1; text-transform: uppercase; }
+  .cartas-management .night-preview-line > i, .cartas-management .night-preview-prices i { flex: 1; min-width: .3rem; border-bottom: 1px dashed #171411; }
+  .cartas-management .night-preview-line > strong { flex: none; font-size: .8rem; font-weight: 600; }
+  .cartas-management .night-preview-prices { display: flex; flex: 1; flex-direction: column; gap: .15rem; }
+  .cartas-management .night-preview-column-prices { display: flex; flex: none; gap: .75rem; }
+  .cartas-management .night-preview-prices > div { display: flex; align-items: baseline; gap: .25rem; white-space: nowrap; }
+  .cartas-management .night-preview-prices b, .cartas-management .night-preview-prices strong { font-size: .7rem; font-weight: 500; }
+  .cartas-management .night-preview-products > li > p { margin-left: .9rem; font-size: .55rem; line-height: 1.1; white-space: pre-line; }
   @media (max-width: 480px) {
     .cartas-management .lunch-preview-line { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: .25rem; row-gap: .1rem; }
     .cartas-management .lunch-preview-line > span:first-child { grid-column: 1; grid-row: 1; }

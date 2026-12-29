@@ -92,6 +92,8 @@ Campos:
 - `platos` (obligatorio): arreglo de productos. Cada producto tiene `nombre` obligatorio y puede tener `descripcion`, `precio` o `variantes`.
 - `variantes`: arreglo de `{ "etiqueta": string, "precio": number }`, útil para más de un tamaño/precio. No se debe inventar un precio común si las variantes tienen precios diferentes.
 - La primera categoría de una carta de almuerzos puede incluir `presentacion: { "titulo", "fecha", "nota" }`; esos textos se editan como campos de texto en `/admin/cartas` y se muestran en el encabezado especial del QR. La migración `202612290001_lunch_menu_presentation.sql` inicializa estos valores en el borrador `MENU`.
+- La primera categoría de `CARTA NOCHE` usa `presentacion: { "tipo": "alitas", "saboresIzquierda", "saboresDerecha", "observacion" }` para los combos y sabores. Los nombres, descripciones multilinea, precios, variantes, columnas y estos campos se editan desde `/admin/cartas`; el campo `entradas` no se usa en la carta nocturna. `NightMenuSection.astro` presenta alitas, platos, variantes y bebidas. La migración `202612290002_night_menu_design.sql` reemplaza el contenido del borrador inactivo `CARTA NOCHE` con las secciones de las imágenes.
+- La carta nocturna se divide por grupos visuales en páginas 1–4 mediante `202612290003_night_menu_page_layout.sql`: Alitas; Carta/Broaster/Mollejitas; Parrillas/Bebidas/Gaseosas; Cafés/Adicionales.
 
 La validación actual limita a 40 categorías, 150 productos por categoría y 20 variantes por producto; valida tipos, nombres no vacíos y rangos para precios/páginas. Para los límites exactos y cualquier cambio, consultar `src/lib/menu-validation.ts`.
 
@@ -146,6 +148,8 @@ Las migraciones se ejecutan **manualmente** en Supabase SQL Editor y en orden:
 22. `202612280005_calendar_day_status_optional_note.sql`: permite descansos fecha por fecha y faltas sin exigir motivo en el calendario.
 23. `202612280006_personnel_payroll.sql`: motor actual, reglas históricas, horarios por persona/local, asistencia diaria, cierres inmutables y pagos reversibles.
 24. `202612290001_lunch_menu_presentation.sql`: agrega al primer bloque del borrador `MENU` los textos editables del encabezado de almuerzos (`titulo`, `fecha`, `nota`) dentro de `menu_data`; no requiere columnas nuevas.
+25. `202612290002_night_menu_design.sql`: reemplaza el contenido de `CARTA NOCHE` solo si es borrador inactivo y aún no tiene el tipo `alitas`; reorganiza sus secciones y carga campos de sabores/observación en `menu_data`, sin alterar tablas ni la carta activa.
+26. `202612290003_night_menu_page_layout.sql`: distribuye las secciones del borrador nocturno en cuatro páginas, sin cambiar productos ni precios.
 
 La aplicación y el build no ejecutan migraciones. El estado anotado en `supabase/README.md` indica que no se habían aplicado; confirmar el entorno real de Supabase antes de asumirlo o repetir una operación. El primer administrador también se crea manualmente en Auth y luego se registra en `admin_users` con `supabase/bootstrap-admin.example.sql` ya completado con los datos reales.
 
