@@ -1,0 +1,80 @@
+---
+import { formatPrice, type MenuCategory } from "../data/menu";
+
+interface Props {
+  category: MenuCategory;
+}
+
+const { category } = Astro.props;
+---
+
+<section id={category.id} class="lunch-section">
+  {category.starters && (
+    <div class="lunch-starters">
+      <h2>ENTRADAS</h2>
+      <ul>
+        {category.starters.map((starter) => <li><span aria-hidden="true">›</span>{starter}</li>)}
+      </ul>
+    </div>
+  )}
+
+  <header class="lunch-heading">
+    <h2>{category.title}</h2>
+    {category.subtitle && <p>{category.subtitle}</p>}
+  </header>
+
+  {category.columns && (
+    <div class="lunch-columns">
+      {category.columns.map((column) => <span>{column}</span>)}
+    </div>
+  )}
+
+  <ul class="lunch-items">
+    {category.items.map((item) => (
+      <li>
+        <div class="lunch-item-line">
+          <span class="lunch-bullet" aria-hidden="true">◉</span>
+          <h3>{item.name}</h3>
+          <span class="lunch-dots" aria-hidden="true"></span>
+          {item.price !== undefined && <span class="lunch-price">{formatPrice(item.price)}</span>}
+          {item.variants && (
+            <span class="lunch-variants">
+              {item.variants.map((variant) => <span>{formatPrice(variant.price)}</span>)}
+            </span>
+          )}
+        </div>
+        {item.description && <p class="lunch-description">{item.description}</p>}
+      </li>
+    ))}
+  </ul>
+</section>
+
+<style>
+  .lunch-section { margin: 0 0 1.6rem; color: #171411; }
+  .lunch-starters { display: grid; grid-template-columns: 5rem minmax(0, 1fr); align-items: center; gap: .65rem; margin: 0 0 1.1rem; padding: .3rem 0 1rem; border-bottom: 1px solid #171411; }
+  .lunch-starters h2 { max-width: 100%; overflow-wrap: anywhere; border-right: 1px solid #171411; padding-right: .5rem; text-align: right; font-size: 1.5rem; font-weight: 800; line-height: .84; }
+  .lunch-starters ul { min-width: 0; font-size: 1.05rem; font-weight: 600; line-height: 1.2; }
+  .lunch-starters li { display: flex; gap: .4rem; }
+  .lunch-starters li span { font-weight: 800; }
+  .lunch-heading { display: flex; align-items: baseline; gap: .35rem; margin: 0 0 .3rem; border-bottom: 1px solid #171411; padding: 0 .25rem .18rem; }
+  .lunch-heading h2 { font-size: 1.55rem; font-weight: 700; line-height: 1.1; text-transform: uppercase; }
+  .lunch-heading p { margin-left: auto; font-size: .68rem; line-height: 1; }
+  .lunch-columns { display: flex; justify-content: flex-end; gap: 1rem; padding: .15rem .35rem; font-weight: 700; }
+  .lunch-columns span { min-width: 3.5rem; text-align: right; }
+  .lunch-items { margin: 0 0 0 1rem; border-left: 1px solid #171411; border-radius: 1.8rem 0 0; padding: .45rem .65rem .8rem 1rem; }
+  .lunch-items > li { padding: .32rem 0; }
+  .lunch-item-line { display: flex; align-items: baseline; gap: .35rem; min-width: 0; }
+  .lunch-bullet { flex: none; font-size: .78rem; }
+  .lunch-item-line h3 { min-width: 0; font-size: 1rem; font-weight: 700; line-height: 1.15; text-transform: uppercase; }
+  .lunch-dots { flex: 1; min-width: .5rem; border-bottom: 2px dashed #171411; transform: translateY(-.18rem); }
+  .lunch-price, .lunch-variants { flex: none; font-size: 1rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .lunch-variants { display: flex; gap: 1.1rem; }
+  .lunch-description { margin: 0 0 0 1.25rem; font-size: .68rem; line-height: 1.15; }
+  @media (max-width: 370px) {
+    .lunch-starters { grid-template-columns: 4rem minmax(0, 1fr); gap: .4rem; }
+    .lunch-starters h2 { font-size: 1.25rem; }
+    .lunch-starters ul { font-size: .9rem; }
+    .lunch-heading h2 { font-size: 1.35rem; }
+    .lunch-item-line h3, .lunch-price, .lunch-variants { font-size: .9rem; }
+  }
+</style>

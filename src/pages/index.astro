@@ -1,6 +1,7 @@
 ---
 import Layout from "../layouts/Layout.astro";
 import MenuSection from "../components/MenuSection.astro";
+import LunchMenuSection from "../components/LunchMenuSection.astro";
 import LogoIcon from "../components/LogoIcon.astro";
 import { menu as fallbackMenu, normalizeMenu, pagesForMenu } from "../data/menu";
 import { createDatabaseClient } from "../lib/supabase";
@@ -9,6 +10,7 @@ export const prerender = false;
 Astro.response.headers.set("Cache-Control", "no-store");
 
 let menu = fallbackMenu;
+let activeTitle = "";
 let bookPages = pagesForMenu(menu);
 try {
   const { data: activeMenu, error } = await createDatabaseClient()
@@ -16,7 +18,8 @@ try {
     .select("title, menu_data")
     .eq("is_active", true)
     .maybeSingle();
-  if (!error && activeMenu) {
+    if (!error && activeMenu) {
+      activeTitle = activeMenu.title;
     const selectedMenu = normalizeMenu(activeMenu.menu_data);
     const selectedPages = pagesForMenu(selectedMenu);
     if (selectedPages.length) {
@@ -29,6 +32,8 @@ try {
 }
 
 const byId = Object.fromEntries(menu.map((c) => [c.id, c]));
+const isLunchMenu = /menu|almuerzo/i.test(activeTitle);
+const limaToday = new Intl.DateTimeFormat("es-PE", { timeZone: "America/Lima", weekday: "long", day: "numeric", month: "long" }).format(new Date());
 const total = bookPages.length + 2; // cover + menu pages + back cover
 const jumpLinks = bookPages.flatMap((ids, page) =>
   ids.map((id) => ({ id, title: byId[id].title, leaf: page + 1 })),
@@ -59,10 +64,11 @@ const jumpLinks = bookPages.flatMap((ids, page) =>
       {
         bookPages.map((ids, i) => (
           <div class="leaf absolute inset-0 origin-left transform-3d group transition-transform duration-[900ms] ease-[cubic-bezier(.645,.045,.355,1)] data-flipped:-rotate-y-180 data-flipped:pointer-events-none">
-            <div class="absolute inset-0 overflow-hidden rounded-r-xl bg-[#ad9a89] text-stone-900 shadow-xl backface-hidden">
+            <div class:list={["absolute inset-0 overflow-hidden rounded-r-xl text-stone-900 shadow-xl backface-hidden", isLunchMenu ? "bg-[#ad9a89]" : "bg-[#ad9a89]"]}>
               <LogoIcon class="pointer-events-none absolute left-1/2 top-1/2 w-[80%] -translate-x-1/2 -translate-y-1/2 text-[#873620] opacity-[0.10]" />
               <div class="h-full touch-pan-y overflow-y-auto overscroll-contain rounded-r-xl px-5 pb-28 pt-6 [scrollbar-width:none]">
-                {ids.map((id) => <MenuSection category={byId[id]} />)}
+                {isLunchMenu && i === 0 && <header class="lunch-cover-title"><h1>{byId[ids[0]]?.presentation?.title || "ALMUERZO"}</h1><p>{byId[ids[0]]?.presentation?.date || limaToday}</p><span>{byId[ids[0]]?.presentation?.note || "El menú Criollo y Ejecutivo incluye entrada y su vaso de refresco (cebada)"}</span></header>}
+                {ids.map((id) => isLunchMenu ? <LunchMenuSection category={byId[id]} /> : <MenuSection category={byId[id]} />)}
               </div>
               <div class="pointer-events-none absolute inset-y-0 left-0 w-7 rounded-l-sm bg-gradient-to-r from-black/45 via-black/10 to-transparent" /><div class="pointer-events-none absolute inset-0 rounded-r-xl bg-black opacity-0 transition-opacity duration-[900ms] group-data-flipped:opacity-40" />
             </div>
@@ -132,6 +138,13 @@ const jumpLinks = bookPages.flatMap((ids, page) =>
 
   </div>
 </Layout>
+
+<style>
+  .lunch-cover-title { margin: 0 0 1rem; border-bottom: 1px solid #171411; padding: 0 0 .75rem; text-align: center; color: #171411; }
+  .lunch-cover-title h1 { font-size: 2.35rem; font-weight: 800; line-height: 1; }
+  .lunch-cover-title p { font-size: 1.05rem; font-weight: 600; line-height: 1.2; text-transform: capitalize; }
+  .lunch-cover-title span { display: block; margin-top: .65rem; border-top: 1px solid #171411; padding-top: .65rem; color: #0716ae; font-size: 1rem; font-weight: 500; line-height: 1.15; }
+</style>
 
 <script>
   const book = document.getElementById("book")!;

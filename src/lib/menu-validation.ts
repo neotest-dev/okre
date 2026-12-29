@@ -3,6 +3,7 @@ export type EditableMenuData = Array<{
   pagina: number;
   oculta?: boolean;
   subtitulo?: string;
+  presentacion?: { titulo?: string; fecha?: string; nota?: string };
   entradas?: string[];
   columnas?: string[];
   platos: Array<{
@@ -21,6 +22,13 @@ export function isValidMenuData(value: unknown): value is EditableMenuData {
     if (typeof c.titulo !== "string" || !c.titulo.trim() || c.titulo.length > 100) return false;
     if (!Number.isInteger(c.pagina) || Number(c.pagina) < 1 || Number(c.pagina) > 40) return false;
     if (c.subtitulo !== undefined && (typeof c.subtitulo !== "string" || c.subtitulo.length > 500)) return false;
+    if (c.presentacion !== undefined) {
+      if (!c.presentacion || typeof c.presentacion !== "object" || Array.isArray(c.presentacion)) return false;
+      const presentation = c.presentacion as Record<string, unknown>;
+      if (presentation.titulo !== undefined && (typeof presentation.titulo !== "string" || presentation.titulo.length > 100)) return false;
+      if (presentation.fecha !== undefined && (typeof presentation.fecha !== "string" || presentation.fecha.length > 100)) return false;
+      if (presentation.nota !== undefined && (typeof presentation.nota !== "string" || presentation.nota.length > 500)) return false;
+    }
     if (c.oculta !== undefined && typeof c.oculta !== "boolean") return false;
     if (c.entradas !== undefined && (!Array.isArray(c.entradas) || c.entradas.some((v) => typeof v !== "string" || v.length > 120))) return false;
     if (c.columnas !== undefined && (!Array.isArray(c.columnas) || c.columnas.some((v) => typeof v !== "string" || v.length > 80))) return false;

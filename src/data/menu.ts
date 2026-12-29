@@ -17,6 +17,7 @@ export interface MenuCategory {
   items: MenuItem[];
   page: number;
   hidden: boolean;
+  presentation?: { title?: string; date?: string; note?: string };
 }
 
 const slug = (s: string) =>
@@ -37,6 +38,11 @@ export function normalizeMenu(source: unknown): MenuCategory[] {
       columns: c.columnas?.length ? c.columnas : undefined,
       page: Number(c.pagina) || 1,
       hidden: !!c.oculta,
+      presentation: c.presentacion && typeof c.presentacion === "object" ? {
+        title: typeof c.presentacion.titulo === "string" ? c.presentacion.titulo : undefined,
+        date: typeof c.presentacion.fecha === "string" ? c.presentacion.fecha : undefined,
+        note: typeof c.presentacion.nota === "string" ? c.presentacion.nota : undefined,
+      } : undefined,
       items: c.platos.map((p: any) => ({
         name: String(p.nombre ?? ""),
         description: p.descripcion || undefined,
