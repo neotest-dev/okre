@@ -105,20 +105,32 @@ function renderDetailSelect(){
   if(query&&people.length===1)select.value=people[0].id;else if([...select.options].some(option=>option.value===old))select.value=old;else select.value='';
 }
 
+function detailShiftCell(shift:'morning'|'night',record:Input['records'][number]|undefined,day:ReturnType<typeof daily>){
+  const status=record?.status??(day.schedule[shift]?'pending':day.schedule.paid_rest?'rest':day.schedule.local&&!day.schedule.local[shift]?'closed':'unscheduled');
+  const label=status==='closed'?'Local cerrado':labels[status]??status;
+  const tone=status==='attended'?'attended':status==='absence'||status==='unpaid_leave'?'absence':status==='pending'?'pending':status==='paid_leave'||status==='holiday'?'leave':'neutral';
+  const badge=`<span class="detail-status ${tone}">${esc(label)}</span>`;
+  const note=record?.note?.trim();
+  const showNote=status==='absence'||Boolean(note);
+  const detail=showNote?`<details class="shift-note"><summary aria-label="${esc(label)} · ${shift==='morning'?'Mañana':'Noche'} · Ver nota">${badge}<span class="note-hint">Ver nota</span></summary><p>${esc(note||'Sin nota registrada.')}</p></details>`:badge;
+  const times=record?.clock_in||record?.clock_out?`<span class="detail-times"><span>Entrada <b>${esc(record.clock_in?.slice(0,5)??'—')}</b></span><span>Salida <b>${esc(record.clock_out?.slice(0,5)??'—')}</b></span>${record.clock_in&&record.clock_out&&record.clock_out.slice(0,5)<record.clock_in.slice(0,5)?'<small>Salida al día siguiente</small>':''}</span>`:'';
+  return `<div class="detail-shift">${detail}${times}</div>`;
+}
+
 function renderAttendanceDetail(employeeId:string,from:string,to:string){
   if(!from||!to||from>to)throw new Error('Revisa el rango de fechas.');
   if(Date.parse(`${to}T12:00:00Z`)-Date.parse(`${from}T12:00:00Z`)>366*86400000)throw new Error('El rango máximo para esta consulta es un año.');
   const employee=state.employees.find(item=>item.id===employeeId);if(!employee)throw new Error('Selecciona al trabajador.');
-  const rows:string[]=[];let totalMinutes=0,totalTurns=0,daysWorked=0;
+  const rows:string[]=[];let totalMinutes=0,totalTurns=0,daysWorked=0,absenceTurns=0,hasHourly=false;
   for(let date=from;date<=to;date=addDays(date,1)){
     const day=daily(state,employee,date);const morning=state.records.find(record=>record.employee_id===employeeId&&record.work_date===date&&record.shift==='morning');const night=state.records.find(record=>record.employee_id===employeeId&&record.work_date===date&&record.shift==='night');
     if(!day.schedule.morning&&!day.schedule.night&&!morning&&!night)continue;
-    const status=(shift:'morning'|'night',record:any)=>record?labels[record.status]??record.status:day.schedule[shift]?'Pendiente':day.schedule.local&&!day.schedule.local[shift]?'Local cerrado':'No programado';
+    hasHourly=hasHourly||day.rule?.mode==='hourly';absenceTurns+=[morning,night].filter(record=>record?.status==='absence').length;
     totalMinutes+=day.workedMinutes;totalTurns+=day.workedTurns;if(day.workedTurns)daysWorked++;
     const dateLabel=new Intl.DateTimeFormat('es-PE',{timeZone:'America/Lima',weekday:'short',day:'2-digit',month:'2-digit',year:'numeric'}).format(new Date(`${date}T12:00:00Z`));
-    rows.push(`<tr><td>${esc(dateLabel)}</td><td>${esc(status('morning',morning))}</td><td>${esc(status('night',night))}</td><td>${day.rule?.mode==='hourly'?(day.workedMinutes/60).toFixed(2)+' h':'—'}</td><td>${day.workedTurns}</td></tr>`);
+    rows.push(`<tr><td><span class="detail-date">${esc(dateLabel)}</span></td><td>${detailShiftCell('morning',morning,day)}</td><td>${detailShiftCell('night',night,day)}</td><td><span class="detail-hours">${day.rule?.mode==='hourly'?(day.workedMinutes/60).toFixed(2)+' h':'—'}</span></td><td><span class="detail-turns ${day.workedTurns?'worked':''}">${day.workedTurns}</span></td></tr>`);
   }
-  $('attendance-detail-summary').textContent=`${employee.full_name} · ${from} a ${to} · ${daysWorked} días asistidos · ${totalTurns} turnos · ${employee&&ruleAt(state.rules,employeeId,to)?.mode==='hourly'?(totalMinutes/60).toFixed(2)+' horas':'Horas: no aplica a su modalidad'}`;
+  $('attendance-detail-summary').innerHTML=`<span class="detail-person"><strong>${esc(employee.full_name)}</strong><span>${esc(from)} a ${esc(to)}</span></span><span class="detail-metrics"><span><b>${daysWorked}</b> días asistidos</span><span><b>${totalTurns}</b> turnos asistidos</span><span class="absence-metric"><b>${absenceTurns}</b> faltas por turno</span><span><b>${hasHourly?(totalMinutes/60).toFixed(2)+' h':'—'}</b> ${hasHourly?'registradas':'Horas no aplican'}</span></span>`;
   $('attendance-detail-rows').innerHTML=rows.join('')||'<tr><td colspan="5">No hay turnos programados o registros en este rango.</td></tr>';
 }
 

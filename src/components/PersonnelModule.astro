@@ -65,7 +65,7 @@
     <div id="dashboard" class="summary-cards"></div>
     <div class="table-wrap"><table><thead><tr><th>Trabajador</th><th>Modalidad</th><th>Horas</th><th>Turnos</th><th>Mensual (S/)</th><th>Asistencia (S/)</th><th>Descuento (S/)</th><th>Total (S/)</th><th>Pagado (S/)</th><th>Saldo (S/)</th></tr></thead><tbody id="payroll-rows"></tbody></table></div>
     <section class="attendance-query">
-      <div class="panel-heading"><div><p class="eyebrow">CONSULTA DETALLADA</p><h2>Asistencias por trabajador</h2><p>Elige una persona y un rango para ver qué turnos asistió y cuántas horas hizo.</p></div></div>
+      <div class="panel-heading"><div><p class="eyebrow">CONSULTA DETALLADA</p><h2>Asistencias por trabajador</h2><p>Consulta sus turnos y horarios. Pulsa una falta para ver la nota registrada en Asistencia.</p></div></div>
       <form id="attendance-detail-form" class="detail-filter">
         <label>Buscar trabajador<input id="detail-search" type="search" placeholder="Nombre o cargo"></label>
         <label>Trabajador<select id="detail-employee" name="employee_id" required><option value="">Busca o selecciona trabajador</option></select></label>
@@ -187,6 +187,41 @@
   .simple-payroll .detail-filter { display:grid; grid-template-columns:minmax(11rem,1fr) minmax(14rem,1.35fr) minmax(9rem,.8fr) minmax(9rem,.8fr) auto; align-items:end; gap:.6rem; margin:.7rem 0; }
   .simple-payroll .detail-summary { border-radius:.6rem; background:var(--soft); padding:.55rem .7rem; font-weight:700; }
   .simple-payroll .detail-table { min-width:650px; }
+  .simple-payroll .detail-summary { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.8rem; border:1px solid var(--line); padding:.8rem; }
+  .simple-payroll .detail-person { display:grid; gap:.2rem; }
+  .simple-payroll .detail-person strong { color:var(--brand); font-size:.9rem; }
+  .simple-payroll .detail-person>span { font-size:.72rem; font-weight:500; }
+  .simple-payroll .detail-metrics { display:flex; flex-wrap:wrap; gap:.45rem; }
+  .simple-payroll .detail-metrics>span { border:1px solid #e6e4dc; border-radius:.6rem; background:white; padding:.45rem .6rem; font-size:.72rem; }
+  .simple-payroll .detail-metrics b { color:#27623a; }
+  .simple-payroll .detail-metrics .absence-metric b { color:#a3342d; }
+  .simple-payroll .detail-table th { padding:.75rem .6rem; }
+  .simple-payroll .detail-table td { padding:.7rem .6rem; vertical-align:top; white-space:normal; }
+  .simple-payroll .detail-table tbody tr:nth-child(even) { background:#faf8f5; }
+  .simple-payroll .detail-table tbody tr:hover { background:#f7f1e9; }
+  .simple-payroll .detail-date { display:block; white-space:nowrap; padding:.3rem 0; color:#5d4c40; font-weight:650; }
+  .simple-payroll .detail-shift { display:flex; flex-direction:column; align-items:flex-end; gap:.35rem; min-width:9rem; }
+  .simple-payroll .detail-status { display:inline-flex; align-items:center; gap:.35rem; border:1px solid transparent; border-radius:999px; padding:.3rem .6rem; font-size:.72rem; font-weight:750; white-space:nowrap; }
+  .simple-payroll .detail-status::before { content:''; width:.35rem; height:.35rem; flex:none; border-radius:50%; background:currentColor; }
+  .simple-payroll .detail-status.attended { background:#e8f4eb; border-color:#cde5d3; color:#24613a; }
+  .simple-payroll .detail-status.absence { background:#fcebea; border-color:#efccc9; color:#a3342d; }
+  .simple-payroll .detail-status.pending { background:#fff4d9; border-color:#ecddb3; color:#88631b; }
+  .simple-payroll .detail-status.leave { background:#eaf1fc; border-color:#d3def3; color:#375c92; }
+  .simple-payroll .detail-status.neutral { background:#efede9; border-color:#e1dcd5; color:#746a60; }
+  .simple-payroll .shift-note { max-width:16rem; }
+  .simple-payroll .shift-note summary { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:.35rem; list-style:none; border-radius:.5rem; }
+  .simple-payroll .shift-note summary::-webkit-details-marker { display:none; }
+  .simple-payroll .shift-note summary:focus-visible { outline:2px solid var(--brand); outline-offset:3px; }
+  .simple-payroll .note-hint { color:var(--brand); font-size:.65rem; text-decoration:underline; text-underline-offset:2px; }
+  .simple-payroll .note-hint::after { content:' +'; }
+  .simple-payroll .shift-note[open] .note-hint::after { content:' −'; }
+  .simple-payroll .shift-note p { margin:.5rem 0 0; border:1px solid #ead6c4; border-radius:.6rem; background:#fff8ef; padding:.6rem; color:#5d4534; font-size:.75rem; text-align:left; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .simple-payroll .detail-times { display:grid; gap:.15rem; border-left:2px solid #d5dfeb; padding-left:.5rem; color:#6c635b; font-size:.68rem; text-align:left; font-variant-numeric:tabular-nums; }
+  .simple-payroll .detail-times b { color:#394e65; }
+  .simple-payroll .detail-times small { color:#6c635b; }
+  .simple-payroll .detail-hours { display:inline-block; padding:.3rem 0; white-space:nowrap; font-variant-numeric:tabular-nums; }
+  .simple-payroll .detail-turns { display:inline-grid; min-width:1.6rem; min-height:1.6rem; place-items:center; border-radius:.5rem; background:#efede9; color:#746a60; font-weight:750; }
+  .simple-payroll .detail-turns.worked { background:#e8f4eb; color:#24613a; }
   @media(max-width:800px) { .simple-payroll .simple-header { align-items:start; flex-direction:column; }.simple-payroll .simple-tabs { width:100%; }.simple-payroll .header-tools { width:100%; align-items:end; justify-content:space-between; }.simple-payroll .period-controls { flex-wrap:wrap; width:100%; }.simple-payroll .period-controls label { flex:1 1 9rem; } }
   @media(max-width:800px) { .simple-payroll .detail-filter { grid-template-columns:1fr 1fr; }.simple-payroll .detail-filter label:first-child { grid-column:span 2; } }
   @media(max-width:600px) { .simple-payroll .simple-panel { padding:.75rem; }.simple-payroll .panel-heading { align-items:start; flex-direction:column; }.simple-payroll .header-tools { align-items:stretch; flex-direction:column; }.simple-payroll .manual-button { align-self:flex-start; }.simple-payroll .attendance-shifts { grid-template-columns:1fr; }.simple-payroll .simple-form { grid-template-columns:1fr; }.simple-payroll .wide-field { grid-column:auto; }.simple-payroll .summary-cards { grid-template-columns:1fr 1fr; }.simple-payroll .simple-tabs { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); }.simple-payroll .simple-tabs button { flex-direction:column; gap:.2rem; padding:.45rem .2rem; font-size:.66rem; }.simple-payroll .day-total { width:100%; margin-left:0; line-height:1.5; }.simple-payroll .day-navigation { flex-wrap:wrap; }.simple-payroll .employee-row,.simple-payroll .payment-row { align-items:flex-start; }.simple-payroll .employee-row button { margin-top:.1rem; }.simple-payroll .attendance-card.unavailable > span { margin-left:auto; }.simple-payroll .attendance-query { padding:.7rem; }.simple-payroll .detail-filter { grid-template-columns:1fr; }.simple-payroll .detail-filter label:first-child { grid-column:auto; } }
