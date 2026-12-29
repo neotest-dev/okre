@@ -70,6 +70,17 @@ const { category } = Astro.props;
   .lunch-price, .lunch-variants { flex: none; font-size: 1rem; font-weight: 700; font-variant-numeric: tabular-nums; }
   .lunch-variants { display: flex; gap: 1.1rem; }
   .lunch-description { margin: 0 0 0 1.25rem; font-size: .68rem; line-height: 1.15; }
+  @media (max-width: 480px) {
+    .lunch-section { margin-bottom: 1.35rem; }
+    .lunch-items { margin-left: .5rem; padding-right: .1rem; padding-left: .65rem; }
+    .lunch-item-line { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: .35rem; row-gap: .12rem; align-items: baseline; }
+    .lunch-bullet { grid-column: 1; grid-row: 1; }
+    .lunch-item-line h3 { grid-column: 2 / 4; grid-row: 1; overflow-wrap: anywhere; }
+    .lunch-dots { grid-column: 2; grid-row: 2; width: 100%; min-width: 0; }
+    .lunch-price, .lunch-variants { grid-column: 3; grid-row: 2; justify-self: end; }
+    .lunch-variants { gap: .75rem; }
+    .lunch-description { margin-left: 1rem; }
+  }
   @media (max-width: 370px) {
     .lunch-starters { grid-template-columns: 4rem minmax(0, 1fr); gap: .4rem; }
     .lunch-starters h2 { font-size: 1.25rem; }

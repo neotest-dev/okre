@@ -694,6 +694,13 @@ if (!auth) return Astro.redirect("/admin/login?next=%2Fadmin%2Fcartas");
   .cartas-management .lunch-preview-line i { flex: 1; min-width: .3rem; border-bottom: 1.5px dashed #171411; }
   .cartas-management .lunch-preview-line b { flex: none; font-size: .85rem; font-variant-numeric: tabular-nums; }
   .cartas-management .lunch-preview-items li > p { margin-left: 1rem; font-size: .6rem; line-height: 1.1; }
+  @media (max-width: 480px) {
+    .cartas-management .lunch-preview-line { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: .25rem; row-gap: .1rem; }
+    .cartas-management .lunch-preview-line > span:first-child { grid-column: 1; grid-row: 1; }
+    .cartas-management .lunch-preview-line h3 { grid-column: 2 / 4; grid-row: 1; overflow-wrap: anywhere; }
+    .cartas-management .lunch-preview-line i { grid-column: 2; grid-row: 2; width: 100%; }
+    .cartas-management .lunch-preview-line b { grid-column: 3; grid-row: 2; justify-self: end; }
+  }
   .cartas-management .confirm-modal[hidden] { display: none !important; }
   .cartas-management .confirm-modal-icon { @apply grid size-12 shrink-0 place-items-center rounded-2xl; }
   .cartas-management .confirm-icon-danger { @apply bg-red-100 text-red-700; }

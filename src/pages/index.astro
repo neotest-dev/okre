@@ -66,7 +66,7 @@ const jumpLinks = bookPages.flatMap((ids, page) =>
           <div class="leaf absolute inset-0 origin-left transform-3d group transition-transform duration-[900ms] ease-[cubic-bezier(.645,.045,.355,1)] data-flipped:-rotate-y-180 data-flipped:pointer-events-none">
             <div class:list={["absolute inset-0 overflow-hidden rounded-r-xl text-stone-900 shadow-xl backface-hidden", isLunchMenu ? "bg-[#ad9a89]" : "bg-[#ad9a89]"]}>
               <LogoIcon class="pointer-events-none absolute left-1/2 top-1/2 w-[80%] -translate-x-1/2 -translate-y-1/2 text-[#873620] opacity-[0.10]" />
-              <div class="h-full touch-pan-y overflow-y-auto overscroll-contain rounded-r-xl px-5 pb-28 pt-6 [scrollbar-width:none]">
+              <div class="h-full touch-pan-y overflow-y-auto overscroll-contain rounded-r-xl px-5 pb-40 pt-6 [scrollbar-width:none]">
                 {isLunchMenu && i === 0 && <header class="lunch-cover-title"><h1>{byId[ids[0]]?.presentation?.title || "ALMUERZO"}</h1><p>{byId[ids[0]]?.presentation?.date || limaToday}</p><span>{byId[ids[0]]?.presentation?.note || "El menú Criollo y Ejecutivo incluye entrada y su vaso de refresco (cebada)"}</span></header>}
                 {ids.map((id) => isLunchMenu ? <LunchMenuSection category={byId[id]} /> : <MenuSection category={byId[id]} />)}
               </div>
