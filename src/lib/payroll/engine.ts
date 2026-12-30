@@ -44,13 +44,13 @@ export function daily(input:Input,employee:Employee,date:string){
   const scheduled:Shift[]=(['morning','night'] as Shift[]).filter(s=>schedule[s]);
   const records=input.records.filter(r=>r.employee_id===employee.id&&r.work_date===date);
   const states=scheduled.map(shift=>({shift,row:records.find(r=>r.shift===shift)}));
-  const pending=states.filter(s=>!s.row||s.row.status==='pending').length;
+  const pending=states.filter(s=>!s.row||s.row.status==='pending'||(rule?.mode==='hourly'&&s.row.status==='attended'&&(!s.row.clock_in||!s.row.clock_out))).length;
   let base=D(0),discount=D(0),workedMinutes=0,workedTurns=0;
   for(const {shift,row} of states){
     if(!rule||!row)continue;
     const worked=row.status==='attended';const paid=worked||row.status==='paid_leave'||row.status==='holiday';
-    if(worked)workedTurns++;
-    if(rule.mode==='hourly'&&worked){if(!row.clock_in||!row.clock_out)throw new Error("Asistencia horaria incompleta");workedMinutes+=minutes(row.clock_in.slice(0,5),row.clock_out.slice(0,5),row.pause_minutes);}
+    if(worked&&!(rule?.mode==='hourly'&&(!row.clock_in||!row.clock_out)))workedTurns++;
+    if(rule.mode==='hourly'&&worked){if(row.clock_in&&row.clock_out)workedMinutes+=minutes(row.clock_in.slice(0,5),row.clock_out.slice(0,5),row.pause_minutes);}
     if(rule.mode==='hourly'&&!worked&&paid){const times=schedule.personal??schedule.local;if(times)base=base.add(D(rule.hourly_rate).mul(D(minutes((shift==='morning'?times.morning_in:times.night_in).slice(0,5),(shift==='morning'?times.morning_out:times.night_out).slice(0,5)))).div(D(60)));}
     if(rule.mode==='turn'&&paid)base=base.add(D(shift==='morning'?rule.morning_rate:rule.night_rate));
     const weight=scheduled.length===1?D(1):D(shift==='morning'?rule.daily_morning:100-rule.daily_morning).div(D(100));
