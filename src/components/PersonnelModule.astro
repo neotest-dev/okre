@@ -36,6 +36,8 @@
       <label>Cargo<select id="employee-role" name="role" required><option value="">Selecciona cargo</option></select></label>
       <label>Fecha de ingreso<input name="hired_on" type="date" required></label>
       <label>Modalidad<select name="mode"><option value="hourly">Por hora</option><option value="turn">Por turno</option><option value="daily">Por día</option><option value="monthly">Mensual</option></select></label>
+      <label class="wide-field">Tipo de modificación<select name="rule_change_type"><option value="initial">Corregir sueldo inicial (desde fecha de ingreso)</option><option value="change">Registrar cambio de sueldo o modalidad</option></select></label>
+      <label id="rule-effective-label" hidden>Fecha del cambio<input name="rule_effective_from" type="date"></label>
       <label><span id="rate-label">Tarifa por hora (S/)</span><input name="amount" type="number" min="0" step="0.01" required></label>
       <label>Estado<select name="active"><option value="true">Activo</option><option value="false">Inactivo</option></select></label>
       <div class="form-actions"><button id="save-employee" type="submit">Guardar trabajador</button><button id="new-employee" type="button" class="secondary">Nuevo</button><span id="employee-save-status" class="save-inline" role="status" aria-live="polite"></span></div>
