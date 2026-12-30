@@ -235,3 +235,7 @@ Nota técnica: `astro.config.mjs` registra el middleware de desarrollo `__guarda
 - Si cambian las reglas de los turnos manuales, actualizar en conjunto `src/lib/attendance.ts`, las funciones SQL (`admin_create_attendance`, `admin_correct_attendance`, `admin_set_attendance_day_status`), los endpoints de `src/pages/api/admin/`, el cuaderno y formularios de Reportes, y esta sección.
 - No ejecutar migraciones en producción sin revisar el SQL y confirmar el entorno/estado actual.
 - Mantener sincronizado este documento con `supabase/README.md` y el comportamiento real del código cuando cambie la arquitectura.
+
+## Historial de remuneraciones en Personal (diciembre 2026)
+
+En Planillas → Personal se pueden consultar las versiones de sueldo/modalidad de cada trabajador, editar una versión desde su fecha de vigencia o eliminar versiones erróneas con confirmación. La acción `delete_rule` de `admin_personnel_write` comprueba permisos de administrador, bloquea periodos cerrados, conserva al menos una regla por empleado, registra auditoría y aumenta la revisión de nómina. Las asistencias y pagos no se borran. La migración `202612290001_compensation_history.sql` debe aplicarse en Supabase antes de usar la eliminación en producción. La corrección del sueldo inicial sigue aplicándose desde la fecha de ingreso; los cambios posteriores reales permanecen en el historial hasta que se editen o eliminen expresamente.

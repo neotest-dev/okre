@@ -27,6 +27,8 @@ export async function POST({request,cookies}:{request:Request;cookies:import('as
       if(payload.ceased_on&&(!date(payload.ceased_on)||payload.ceased_on<payload.hired_on))throw new Error('La fecha de cese debe ser posterior al ingreso.');
     }else if(action==='rule'){
       if(!date(payload.effective_from)||!['hourly','turn','daily','monthly'].includes(payload.mode)||!['hourly_rate','morning_rate','night_rate','daily_rate','monthly_salary'].every(key=>number(payload[key]))||!['daily_morning','monthly_morning'].every(key=>number(payload[key],0,100))||!['ot_first','ot_next'].every(key=>number(payload[key],0,500))||!['ordinary_daily','ordinary_weekly'].every(key=>payload[key]===null||number(payload[key],0.01,key==='ordinary_daily'?24:168)))throw new Error('Revisa tarifas, vigencia y parámetros de sobretiempo.');
+    }else if(action==='delete_rule'){
+      if(typeof payload.id!=='string'||!data.rules.some(rule=>rule.id===payload.id))throw new Error('Regla salarial inválida.');
     }else if(action==='schedule'){
       if(payload.employee_id!==null&&!data.employees.some(e=>e.id===payload.employee_id))throw new Error('Trabajador inválido.');
       if(!date(payload.effective_from)||(payload.effective_to&&(!date(payload.effective_to)||payload.effective_to<payload.effective_from))||typeof payload.morning!=='boolean'||typeof payload.night!=='boolean'||typeof payload.paid_rest!=='boolean'||!text(payload.reason??'')||!['morning_in','morning_out','night_in','night_out'].every(key=>typeof payload[key]==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(payload[key])))throw new Error('Revisa la programación y las horas.');

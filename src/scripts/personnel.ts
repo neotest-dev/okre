@@ -83,6 +83,14 @@ function renderAttendance(){
   $('day-total').textContent=`Turnos programados ${planned} · Asistieron ${attended} · Faltas ${absences} · Pendientes ${pending} · Total ${money(total)}`;
 }
 
+function salaryAmount(rule:any){return Number(rule.mode==='hourly'?rule.hourly_rate:rule.mode==='turn'?rule.morning_rate:rule.mode==='daily'?rule.daily_rate:rule.monthly_salary);}
+function renderCompensationHistory(employeeId:string){
+  const section=$('compensation-history');section.hidden=!employeeId;
+  const list=$('compensation-history-list');
+  if(!employeeId){list.innerHTML='';return;}
+  const versions=state.rules.filter(rule=>rule.employee_id===employeeId).sort((a,b)=>a.effective_from.localeCompare(b.effective_from));
+  list.innerHTML=versions.map((rule,i)=>`<div class="employee-row"><div class="employee-main"><strong>${esc(rule.effective_from)} · ${esc(labels[rule.mode]??rule.mode)}</strong><div class="employee-meta">S/ ${salaryAmount(rule).toFixed(2)}${i===versions.length-1?' · Vigente actualmente':''}</div></div><div class="form-actions"><button type="button" class="secondary edit-salary-rule" data-id="${esc(rule.id)}">Editar</button><button type="button" class="secondary delete-salary-rule" data-id="${esc(rule.id)}" ${versions.length===1?'disabled title="Debe conservarse al menos una regla"':''}>Eliminar</button></div></div>`).join('')||'<p>No hay reglas registradas.</p>';
+}
 function renderEmployees(){
   const query=($('employee-search') as HTMLInputElement).value.trim().toLocaleLowerCase('es');
   const people=state.employees.filter(employee=>!query||employee.full_name.toLocaleLowerCase('es').includes(query)||employee.role.toLocaleLowerCase('es').includes(query));
@@ -155,7 +163,20 @@ root.addEventListener('click',event=>{
   if(button.classList.contains('edit-employee')){
     const employee=state.employees.find(item=>item.id===button.dataset.id);if(!employee)return;
     const rule=ruleAt(state.rules,employee.id,today());const mode=rule?.mode??'turn';const amount=rule?mode==='hourly'?rule.hourly_rate:mode==='turn'?rule.morning_rate:mode==='daily'?rule.daily_rate:rule.monthly_salary:50;
-    const form=$('employee-form') as HTMLFormElement;fill(form,{...employee,ceased_on:employee.ceased_on??'',dni:employee.dni??'',notes:employee.notes??'',mode,amount,rule_change_type:'initial',rule_effective_from:today()});updateRateLabel();updateRuleChangeFields();setEmployeeSaveStatus('');($('save-employee') as HTMLButtonElement).textContent='Guardar cambios';form.scrollIntoView({behavior:'smooth',block:'start'});return;
+    const form=$('employee-form') as HTMLFormElement;fill(form,{...employee,ceased_on:employee.ceased_on??'',dni:employee.dni??'',notes:employee.notes??'',mode,amount,rule_change_type:'initial',rule_effective_from:today()});updateRateLabel();updateRuleChangeFields();renderCompensationHistory(employee.id);setEmployeeSaveStatus('');($('save-employee') as HTMLButtonElement).textContent='Guardar cambios';form.scrollIntoView({behavior:'smooth',block:'start'});return;
+  }
+  if(button.classList.contains('edit-salary-rule')){
+    const rule=state.rules.find(item=>item.id===button.dataset.id);if(!rule)return;
+    const form=$('employee-form') as HTMLFormElement;
+    fill(form,{mode:rule.mode,amount:salaryAmount(rule),rule_change_type:'change',rule_effective_from:rule.effective_from});
+    updateRateLabel();updateRuleChangeFields();setEmployeeSaveStatus('Editando versión del '+rule.effective_from+'. Guarda para aplicar la corrección.');
+    form.scrollIntoView({behavior:'smooth',block:'start'});return;
+  }
+  if(button.classList.contains('delete-salary-rule')){
+    const rule=state.rules.find(item=>item.id===button.dataset.id);if(!rule)return;
+    const employee=state.employees.find(item=>item.id===rule.employee_id);
+    if(!confirm(`¿Eliminar la regla de ${employee?.full_name??'este trabajador'} desde ${rule.effective_from}? Los días posteriores usarán la regla anterior hasta el siguiente cambio. No se eliminarán asistencias ni pagos.`))return;
+    void execute(async()=>{await write('delete_rule',{id:rule.id});await load();renderCompensationHistory(rule.employee_id);message('Regla salarial eliminada correctamente.');});return;
   }
   if(button.classList.contains('open-run')){($('period-from') as HTMLInputElement).value=button.dataset.from!;($('period-to') as HTMLInputElement).value=button.dataset.to!;void execute(load);return;}
   if(button.classList.contains('reverse-payment')){const reason=prompt('Motivo de reversión del pago:');if(reason)void execute(async()=>{await write('reverse',{id:button.dataset.id,reason});await load();message('Pago revertido correctamente.');});return;}
@@ -217,7 +238,7 @@ root.addEventListener('submit',event=>{
       if(!effectiveFrom||effectiveFrom<String(data.hired_on))throw new Error('La fecha de cambio debe ser igual o posterior al ingreso.');
       const employeeResult=await write('employee',{id:id||undefined,full_name:String(data.full_name).trim(),role:String(data.role).trim(),employment_type:current?.employment_type??'fixed',hired_on:data.hired_on,ceased_on:current?.ceased_on??null,active:data.active==='true',dni:current?.dni??'',notes:current?.notes??''});const employeeId=id||employeeResult.result.id;const mode=String(data.mode);
       await write('rule',{employee_id:employeeId,effective_from:effectiveFrom,mode,hourly_rate:mode==='hourly'?rate:6.25,morning_rate:mode==='turn'?rate:50,night_rate:mode==='turn'?rate:50,daily_rate:mode==='daily'?rate:80,monthly_salary:mode==='monthly'?rate:0,daily_morning:57.5,monthly_morning:57,ordinary_daily:null,ordinary_weekly:null,ot_first:0,ot_next:0});
-      form.reset();fill(form,{id:'',employment_type:'fixed',ceased_on:'',dni:'',notes:'',active:'true',hired_on:today(),role:state.roles[0]??'',mode:'turn',amount:50,rule_change_type:'initial',rule_effective_from:today()});updateRateLabel();updateRuleChangeFields();($('save-employee') as HTMLButtonElement).textContent='Guardar trabajador';await load();setEmployeeSaveStatus('Guardado correctamente');return;
+      form.reset();fill(form,{id:'',employment_type:'fixed',ceased_on:'',dni:'',notes:'',active:'true',hired_on:today(),role:state.roles[0]??'',mode:'turn',amount:50,rule_change_type:'initial',rule_effective_from:today()});updateRateLabel();updateRuleChangeFields();($('save-employee') as HTMLButtonElement).textContent='Guardar trabajador';renderCompensationHistory('');await load();setEmployeeSaveStatus('Guardado correctamente');return;
     }
     if(formId==='payment-form'){
       if(!data.employee_id)throw new Error('Elige al trabajador.');
@@ -229,7 +250,7 @@ root.addEventListener('submit',event=>{
 for(const id of ['period-from','period-to'])$(id).addEventListener('change',()=>void execute(load));
 $('reload').addEventListener('click',()=>void execute(load));
 for(const [id,amount] of [['previous-day',-1],['next-day',1]] as const)$(id).addEventListener('click',()=>{($('attendance-date') as HTMLInputElement).value=addDays(value('attendance-date'),amount);renderAttendance();renderClosure();});
-$('new-employee').addEventListener('click',()=>{const form=$('employee-form') as HTMLFormElement;form.reset();fill(form,{id:'',employment_type:'fixed',ceased_on:'',dni:'',notes:'',active:'true',hired_on:today(),role:state.roles[0]??'',mode:'turn',amount:50,rule_change_type:'initial',rule_effective_from:today()});updateRateLabel();updateRuleChangeFields();setEmployeeSaveStatus('');($('save-employee') as HTMLButtonElement).textContent='Guardar trabajador';});
+$('new-employee').addEventListener('click',()=>{const form=$('employee-form') as HTMLFormElement;form.reset();fill(form,{id:'',employment_type:'fixed',ceased_on:'',dni:'',notes:'',active:'true',hired_on:today(),role:state.roles[0]??'',mode:'turn',amount:50,rule_change_type:'initial',rule_effective_from:today()});updateRateLabel();updateRuleChangeFields();setEmployeeSaveStatus('');($('save-employee') as HTMLButtonElement).textContent='Guardar trabajador';renderCompensationHistory('');});
 $('export').addEventListener('click',()=>void execute(async()=>{const ExcelJS=(await import('exceljs')).default;const book=new ExcelJS.Workbook();const sheet=book.addWorksheet('Resumen');sheet.addRow(['Trabajador','Cargo','Modalidad','Horas','Turnos','Mensual S/','Asistencia S/','Descuento S/','Total S/','Pagado S/','Saldo S/']);for(const row of state.report?.rows??[]){const monthly=Number(row.monthlyBase??0),attendance=Number(row.attendanceBase??(Number(row.base??0)-monthly));sheet.addRow([row.employee.full_name,row.employee.role,labels[ruleAt(state.rules,row.employee.id,value('period-to'))?.mode??'']??'Sin tarifa',Number(row.minutes??0)/60,row.workedTurns,monthly/100,attendance/100,row.discounts/100,row.total/100,row.paid/100,row.pendingPay/100]);}sheet.getRow(1).font={bold:true};sheet.columns.forEach(column=>column.width=18);const buffer=await book.xlsx.writeBuffer();const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([buffer]));link.download=`OKRE-planilla-${value('period-from')}-${value('period-to')}.xlsx`;link.click();URL.revokeObjectURL(link.href);message('Excel descargado.');}));
 
 const period=periodFor(today());fill($('employee-form') as HTMLFormElement,{id:'',employment_type:'fixed',ceased_on:'',dni:'',notes:'',active:'true',hired_on:today(),mode:'turn',amount:50});($('period-from') as HTMLInputElement).value=period.from;($('period-to') as HTMLInputElement).value=period.to;($('attendance-date') as HTMLInputElement).value=today();fill($('payment-form') as HTMLFormElement,{occurred_on:today()});fill($('attendance-detail-form') as HTMLFormElement,{from:period.from,to:period.to});updateRateLabel();void execute(load);
