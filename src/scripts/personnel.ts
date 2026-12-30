@@ -48,6 +48,16 @@ function shiftFields(shift:'morning'|'night',planned:boolean,closed:boolean,hour
   </div>`;
 }
 
+function updateRuleChangeFields(){
+  const form=$('employee-form') as HTMLFormElement;
+  const change=(form.elements.namedItem('rule_change_type') as HTMLSelectElement).value==='change';
+  const label=$('rule-effective-label');label.hidden=!change;
+  const date=form.elements.namedItem('rule_effective_from') as HTMLInputElement;
+  date.required=change;
+  date.min=(form.elements.namedItem('hired_on') as HTMLInputElement).value;
+  if(change&&!date.value)date.value=today();
+}
+
 function renderAttendance(){
   const date=value('attendance-date');const local=localScheduleAt(date);let total=0,pending=0,planned=0,attended=0,absences=0;
   const dayDate=new Date(`${date}T12:00:00Z`);$('selected-date-label').textContent=new Intl.DateTimeFormat('es-PE',{timeZone:'America/Lima',weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(dayDate);
@@ -145,7 +155,7 @@ root.addEventListener('click',event=>{
   if(button.classList.contains('edit-employee')){
     const employee=state.employees.find(item=>item.id===button.dataset.id);if(!employee)return;
     const rule=ruleAt(state.rules,employee.id,today());const mode=rule?.mode??'turn';const amount=rule?mode==='hourly'?rule.hourly_rate:mode==='turn'?rule.morning_rate:mode==='daily'?rule.daily_rate:rule.monthly_salary:50;
-    const form=$('employee-form') as HTMLFormElement;fill(form,{...employee,ceased_on:employee.ceased_on??'',dni:employee.dni??'',notes:employee.notes??'',mode,amount});updateRateLabel();setEmployeeSaveStatus('');($('save-employee') as HTMLButtonElement).textContent='Guardar cambios';form.scrollIntoView({behavior:'smooth',block:'start'});return;
+    const form=$('employee-form') as HTMLFormElement;fill(form,{...employee,ceased_on:employee.ceased_on??'',dni:employee.dni??'',notes:employee.notes??'',mode,amount,rule_change_type:'initial',rule_effective_from:today()});updateRateLabel();updateRuleChangeFields();setEmployeeSaveStatus('');($('save-employee') as HTMLButtonElement).textContent='Guardar cambios';form.scrollIntoView({behavior:'smooth',block:'start'});return;
   }
   if(button.classList.contains('open-run')){($('period-from') as HTMLInputElement).value=button.dataset.from!;($('period-to') as HTMLInputElement).value=button.dataset.to!;void execute(load);return;}
   if(button.classList.contains('reverse-payment')){const reason=prompt('Motivo de reversión del pago:');if(reason)void execute(async()=>{await write('reverse',{id:button.dataset.id,reason});await load();message('Pago revertido correctamente.');});return;}
@@ -158,6 +168,7 @@ root.addEventListener('change',event=>{
   if(target.form?.id==='payment-form')setInlineStatus($('payment-save-status'),'');
   if(target.form?.id==='local-closure-form')setInlineStatus($('closure-save-status'),'');
   if(target.name==='mode'){updateRateLabel();return;}
+  if(target.name==='rule_change_type'||target.name==='hired_on'){updateRuleChangeFields();return;}
   if(target.name==='morning_planned'||target.name==='night_planned'){const panel=target.closest('.attendance-shift')?.querySelector<HTMLElement>('.shift-fields');if(panel)panel.hidden=!(target as HTMLInputElement).checked;return;}
   if(target.id==='attendance-date'){renderAttendance();renderClosure();}
 });
@@ -202,9 +213,11 @@ root.addEventListener('submit',event=>{
     if(formId==='employee-form'){
       setEmployeeSaveStatus('Guardando…','saving');
       const id=String(data.id??'');const current=id?state.employees.find(employee=>employee.id===id):undefined;const rate=Number(data.amount);if(!Number.isFinite(rate)||rate<0){setEmployeeSaveStatus('Revisa la tarifa.','error');throw new Error('Revisa la tarifa.');}
+      const effectiveFrom=String(data.rule_change_type)==='change'?String(data.rule_effective_from):String(data.hired_on);
+      if(!effectiveFrom||effectiveFrom<String(data.hired_on))throw new Error('La fecha de cambio debe ser igual o posterior al ingreso.');
       const employeeResult=await write('employee',{id:id||undefined,full_name:String(data.full_name).trim(),role:String(data.role).trim(),employment_type:current?.employment_type??'fixed',hired_on:data.hired_on,ceased_on:current?.ceased_on??null,active:data.active==='true',dni:current?.dni??'',notes:current?.notes??''});const employeeId=id||employeeResult.result.id;const mode=String(data.mode);
-      await write('rule',{employee_id:employeeId,effective_from:current?today():data.hired_on,mode,hourly_rate:mode==='hourly'?rate:6.25,morning_rate:mode==='turn'?rate:50,night_rate:mode==='turn'?rate:50,daily_rate:mode==='daily'?rate:80,monthly_salary:mode==='monthly'?rate:0,daily_morning:57.5,monthly_morning:57,ordinary_daily:null,ordinary_weekly:null,ot_first:0,ot_next:0});
-      form.reset();fill(form,{id:'',employment_type:'fixed',ceased_on:'',dni:'',notes:'',active:'true',hired_on:today(),role:state.roles[0]??'',mode:'turn',amount:50});updateRateLabel();($('save-employee') as HTMLButtonElement).textContent='Guardar trabajador';await load();setEmployeeSaveStatus('Guardado correctamente');return;
+      await write('rule',{employee_id:employeeId,effective_from:effectiveFrom,mode,hourly_rate:mode==='hourly'?rate:6.25,morning_rate:mode==='turn'?rate:50,night_rate:mode==='turn'?rate:50,daily_rate:mode==='daily'?rate:80,monthly_salary:mode==='monthly'?rate:0,daily_morning:57.5,monthly_morning:57,ordinary_daily:null,ordinary_weekly:null,ot_first:0,ot_next:0});
+      form.reset();fill(form,{id:'',employment_type:'fixed',ceased_on:'',dni:'',notes:'',active:'true',hired_on:today(),role:state.roles[0]??'',mode:'turn',amount:50,rule_change_type:'initial',rule_effective_from:today()});updateRateLabel();updateRuleChangeFields();($('save-employee') as HTMLButtonElement).textContent='Guardar trabajador';await load();setEmployeeSaveStatus('Guardado correctamente');return;
     }
     if(formId==='payment-form'){
       if(!data.employee_id)throw new Error('Elige al trabajador.');
@@ -216,7 +229,7 @@ root.addEventListener('submit',event=>{
 for(const id of ['period-from','period-to'])$(id).addEventListener('change',()=>void execute(load));
 $('reload').addEventListener('click',()=>void execute(load));
 for(const [id,amount] of [['previous-day',-1],['next-day',1]] as const)$(id).addEventListener('click',()=>{($('attendance-date') as HTMLInputElement).value=addDays(value('attendance-date'),amount);renderAttendance();renderClosure();});
-$('new-employee').addEventListener('click',()=>{const form=$('employee-form') as HTMLFormElement;form.reset();fill(form,{id:'',employment_type:'fixed',ceased_on:'',dni:'',notes:'',active:'true',hired_on:today(),role:state.roles[0]??'',mode:'turn',amount:50});updateRateLabel();setEmployeeSaveStatus('');($('save-employee') as HTMLButtonElement).textContent='Guardar trabajador';});
+$('new-employee').addEventListener('click',()=>{const form=$('employee-form') as HTMLFormElement;form.reset();fill(form,{id:'',employment_type:'fixed',ceased_on:'',dni:'',notes:'',active:'true',hired_on:today(),role:state.roles[0]??'',mode:'turn',amount:50,rule_change_type:'initial',rule_effective_from:today()});updateRateLabel();updateRuleChangeFields();setEmployeeSaveStatus('');($('save-employee') as HTMLButtonElement).textContent='Guardar trabajador';});
 $('export').addEventListener('click',()=>void execute(async()=>{const ExcelJS=(await import('exceljs')).default;const book=new ExcelJS.Workbook();const sheet=book.addWorksheet('Resumen');sheet.addRow(['Trabajador','Cargo','Modalidad','Horas','Turnos','Mensual S/','Asistencia S/','Descuento S/','Total S/','Pagado S/','Saldo S/']);for(const row of state.report?.rows??[]){const monthly=Number(row.monthlyBase??0),attendance=Number(row.attendanceBase??(Number(row.base??0)-monthly));sheet.addRow([row.employee.full_name,row.employee.role,labels[ruleAt(state.rules,row.employee.id,value('period-to'))?.mode??'']??'Sin tarifa',Number(row.minutes??0)/60,row.workedTurns,monthly/100,attendance/100,row.discounts/100,row.total/100,row.paid/100,row.pendingPay/100]);}sheet.getRow(1).font={bold:true};sheet.columns.forEach(column=>column.width=18);const buffer=await book.xlsx.writeBuffer();const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([buffer]));link.download=`OKRE-planilla-${value('period-from')}-${value('period-to')}.xlsx`;link.click();URL.revokeObjectURL(link.href);message('Excel descargado.');}));
 
 const period=periodFor(today());fill($('employee-form') as HTMLFormElement,{id:'',employment_type:'fixed',ceased_on:'',dni:'',notes:'',active:'true',hired_on:today(),mode:'turn',amount:50});($('period-from') as HTMLInputElement).value=period.from;($('period-to') as HTMLInputElement).value=period.to;($('attendance-date') as HTMLInputElement).value=today();fill($('payment-form') as HTMLFormElement,{occurred_on:today()});fill($('attendance-detail-form') as HTMLFormElement,{from:period.from,to:period.to});updateRateLabel();void execute(load);
